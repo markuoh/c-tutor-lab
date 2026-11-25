@@ -1,0 +1,6 @@
+{
+  "name": "C Tutor Lab",
+  "description": "Piattaforma interattiva in italiano per imparare la programmazione in C e preparare il secondo parziale di Fondamenti di Informatica.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

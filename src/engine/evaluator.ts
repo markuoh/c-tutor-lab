@@ -1,0 +1,423 @@
+import {
+  ErrorCategory,
+  EvaluationResult,
+  ExecutionMode,
+  Exercise,
+  TestCase,
+  TestCaseResult,
+} from '../types/curriculum';
+import { executeInBrowserSandbox } from './cInterpreter';
+import { executeWithRemoteGcc } from './gccAdapter';
+
+export function normalizeOutput(raw: string): string {
+  return raw
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/\s+$/g, ''))
+    .join('\n')
+    .trim();
+}
+
+export function compareOutputs(
+  actualRaw: string,
+  expectedRaw: string,
+  numericTolerance?: number
+): boolean {
+  const actual = normalizeOutput(actualRaw);
+  const expected = normalizeOutput(expectedRaw);
+  if (actual === expected) return true;
+
+  if (numericTolerance !== undefined) {
+    const aNums = actual.match(/-?\d+(?:\.\d+)?/g);
+    const eNums = expected.match(/-?\d+(?:\.\d+)?/g);
+    if (aNums && eNums && aNums.length === eNums.length && aNums.length > 0) {
+      const allClose = aNums.every((n, idx) => {
+        const diff = Math.abs(parseFloat(n) - parseFloat(eNums[idx]));
+        return diff <= numericTolerance;
+      });
+      if (allClose) {
+        // Also ensure non-numeric tokens roughly match when replacing numbers
+        const stripNums = (s: string) => s.replace(/-?\d+(?:\.\d+)?/g, '#').replace(/\s+/g, ' ');
+        if (stripNums(actual) === stripNums(expected)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function classifyError(
+  errorType?: 'compile' | 'runtime' | 'timeout' | 'memory' | 'unsupported'
+): ErrorCategory {
+  switch (errorType) {
+    case 'compile':
+      return 'Errore di compilazione';
+    case 'timeout':
+      return 'Ciclo infinito o timeout';
+    case 'memory':
+      return 'Errore di memoria';
+    default:
+      return 'Output non corrispondente';
+  }
+}
+
+export interface SubmissionPayload {
+  code?: string;
+  prediction?: string;
+  selectedOption?: number;
+  memoryAnswers?: number[];
+  reorderedBlocks?: string[];
+  geanyPastedOutput?: string;
+}
+
+export async function evaluateExercise(
+  exercise: Exercise,
+  payload: SubmissionPayload,
+  mode: ExecutionMode
+): Promise<EvaluationResult> {
+  // 1. Conceptual multiple-choice
+  if (exercise.type === 'concept') {
+    const correct = payload.selectedOption === exercise.correctOptionIndex;
+    return {
+      passed: correct,
+      engineUsed: 'static-check',
+      engineLabel: 'Verifica concettuale',
+      summary: correct
+        ? 'Risposta esatta! Hai colto il concetto chiave.'
+        : 'La risposta selezionata non è quella corretta. Rileggi il ragionamento e riprova.',
+      errorCategory: correct ? undefined : 'Risposta non corretta',
+    };
+  }
+
+  // 2. Output prediction
+  if (exercise.type === 'predict') {
+    const expected = exercise.expectedPrediction ?? '';
+    const actual = payload.prediction ?? '';
+    if (!actual.trim()) {
+      return {
+        passed: false,
+        engineUsed: 'static-check',
+        engineLabel: 'Verifica previsione output',
+        summary: 'Scrivi prima l’output che ti aspetti di vedere sullo schermo.',
+        errorCategory: 'Sintassi incompleta',
+      };
+    }
+    const passed = compareOutputs(actual, expected, 0.01);
+    return {
+      passed,
+      engineUsed: 'static-check',
+      engineLabel: 'Verifica previsione output',
+      summary: passed
+        ? 'Previsione esatta! Hai tracciato correttamente l’esecuzione del programma.'
+        : 'L’output previsto non coincide ancora con quello reale del programma.',
+      errorCategory: passed ? undefined : 'Output non corrispondente',
+      testResults: [
+        {
+          testId: 'predict-1',
+          label: 'Output previsto',
+          passed,
+          stdin: exercise.sampleInput ?? '',
+          expectedStdout: expected,
+          actualStdout: actual,
+        },
+      ],
+    };
+  }
+
+  // 3. Memory tracing
+  if (exercise.type === 'memory') {
+    const questions = exercise.memoryQuestions ?? [];
+    const answers = payload.memoryAnswers ?? [];
+    if (answers.length < questions.length || answers.some((a) => a < 0)) {
+      return {
+        passed: false,
+        engineUsed: 'static-check',
+        engineLabel: 'Verifica tracciamento memoria',
+        summary: 'Rispondi a tutte le domande sullo stato della memoria prima di verificare.',
+        errorCategory: 'Sintassi incompleta',
+      };
+    }
+    const wrongIdx = questions.findIndex((q, i) => answers[i] !== q.correctIndex);
+    const passed = wrongIdx === -1;
+    return {
+      passed,
+      engineUsed: 'static-check',
+      engineLabel: 'Verifica tracciamento memoria',
+      summary: passed
+        ? 'Tracciamento perfetto! Hai seguito correttamente indirizzi e puntatori.'
+        : `Controlla meglio la domanda ${wrongIdx + 1}: osserva le frecce nel diagramma della memoria.`,
+      errorCategory: passed ? undefined : 'Risposta non corretta',
+    };
+  }
+
+  // 4. Instruction reordering
+  if (exercise.type === 'reorder') {
+    const expected = exercise.reorderBlocks ?? [];
+    const actual = payload.reorderedBlocks ?? [];
+    const passed =
+      actual.length === expected.length &&
+      expected.every((line, i) => normalizeOutput(actual[i] ?? '') === normalizeOutput(line));
+    return {
+      passed,
+      engineUsed: 'static-check',
+      engineLabel: 'Verifica ordine istruzioni',
+      summary: passed
+        ? 'Sequenza corretta! Il flusso logico delle istruzioni è nell’ordine giusto.'
+        : 'L’ordine di alcune istruzioni non è ancora corretto. Controlla dichiarazioni, condizioni e chiusura dei blocchi.',
+      errorCategory: passed ? undefined : 'Risposta non corretta',
+    };
+  }
+
+  // 5. Python exercises (Modulo 6): token & structural check + optional simulation preview
+  if (exercise.language === 'python') {
+    const code = payload.code ?? '';
+    if (code.includes('___')) {
+      return {
+        passed: false,
+        engineUsed: 'static-check',
+        engineLabel: 'Verifica sintassi Python',
+        summary: 'Ci sono ancora segnaposti "___" da completare nel codice.',
+        errorCategory: 'Sintassi incompleta',
+      };
+    }
+    const expectedTokens = exercise.pythonExpectedTokens ?? [];
+    const compactCode = code.replace(/\s+/g, '');
+    const missing = expectedTokens.filter(
+      (tok) => !compactCode.includes(tok.replace(/\s+/g, ''))
+    );
+    const passed = missing.length === 0;
+    return {
+      passed,
+      engineUsed: 'static-check',
+      engineLabel: 'Verifica codice Python (Controllo strutturale)',
+      summary: passed
+        ? 'Script Python valido! Tutti i comandi NumPy/Matplotlib richiesti sono al posto giusto.'
+        : 'Mancano ancora alcuni elementi richiesti nello script Python (es. funzione di lettura o etichetta asse).',
+      errorCategory: passed ? undefined : 'Output non corrispondente',
+      feedbackDetail: passed
+        ? undefined
+        : `Verifica di aver incluso correttamente: ${missing.slice(0, 2).join(', ')}`,
+    };
+  }
+
+  // 6. C Code Exercises (write / complete / debug)
+  const code = payload.code ?? '';
+  if (!code.trim()) {
+    return {
+      passed: false,
+      engineUsed: 'browser-sandbox',
+      engineLabel: 'Controllo codice',
+      summary: 'L’editor è vuoto. Scrivi o completa il programma C prima di verificarlo.',
+      errorCategory: 'Sintassi incompleta',
+    };
+  }
+
+  if (code.includes('___')) {
+    return {
+      passed: false,
+      engineUsed: 'browser-sandbox',
+      engineLabel: 'Controllo codice',
+      summary: 'Hai lasciato dei segnaposti "___" da completare nel codice C.',
+      errorCategory: 'Sintassi incompleta',
+    };
+  }
+
+  // Geany Local Mode: compare pasted output from Geany against test case 0
+  if (mode === 'geany-local') {
+    const pasted = payload.geanyPastedOutput ?? '';
+    const tc = exercise.testCases?.[0];
+    if (!tc) {
+      return {
+        passed: true,
+        engineUsed: 'geany-local',
+        engineLabel: 'Verifica manuale da Geany',
+        summary: 'Esercizio segnato come verificato in locale con Geany.',
+      };
+    }
+    if (!pasted.trim()) {
+      return {
+        passed: false,
+        engineUsed: 'geany-local',
+        engineLabel: 'Verifica output da Geany',
+        summary: 'Incolla l’output ottenuto dal terminale di Geany per confrontarlo con il test atteso.',
+        errorCategory: 'Sintassi incompleta',
+      };
+    }
+    const passed = compareOutputs(pasted, tc.expectedStdout, tc.numericTolerance);
+    return {
+      passed,
+      engineUsed: 'geany-local',
+      engineLabel: 'Verifica output da Geany',
+      summary: passed
+        ? 'L’output copiato da Geany corrisponde al risultato atteso!'
+        : 'L’output copiato da Geany differisce dal risultato atteso per il test di riferimento.',
+      errorCategory: passed ? undefined : 'Output non corrispondente',
+      testResults: [
+        {
+          testId: tc.id,
+          label: tc.label,
+          passed,
+          stdin: tc.stdin,
+          expectedStdout: tc.expectedStdout,
+          actualStdout: pasted,
+        },
+      ],
+    };
+  }
+
+  const testCases: TestCase[] = exercise.testCases ?? [
+    {
+      id: 'default',
+      label: 'Test principale',
+      stdin: exercise.sampleInput ?? '',
+      expectedStdout: exercise.expectedOutputSummary ?? '',
+    },
+  ];
+
+  // Decide if exercise relies on virtual input/output files (Modulo 5 FILE*)
+  const usesVirtualFiles = testCases.some(
+    (t) => Boolean(t.virtualInputFiles) || Boolean(t.expectedVirtualFile)
+  );
+
+  // Try GCC Online first when mode === 'auto' (unless virtual .dat files are required) or mode === 'gcc-online'
+  if ((mode === 'auto' && !usesVirtualFiles) || mode === 'gcc-online') {
+    const firstProbe = await executeWithRemoteGcc(code, testCases[0].stdin);
+    if (firstProbe.available) {
+      if (!firstProbe.compiled) {
+        return {
+          passed: false,
+          engineUsed: 'gcc-online',
+          engineLabel: 'GCC Online (Compiler Explorer)',
+          summary: 'Il codice non compila con GCC. Controlla gli errori segnalati qui sotto.',
+          errorCategory: 'Errore di compilazione',
+          compilerOutput: firstProbe.compilerOutput || firstProbe.stderr,
+        };
+      }
+
+      const results: TestCaseResult[] = [];
+      // Run remaining test cases
+      for (let i = 0; i < testCases.length; i++) {
+        const tc = testCases[i];
+        const exec = i === 0 ? firstProbe : await executeWithRemoteGcc(code, tc.stdin);
+        if (!exec.available) {
+          return {
+            passed: false,
+            engineUsed: 'gcc-online',
+            engineLabel: 'GCC Online (Compiler Explorer)',
+            summary: exec.errorMessage ?? 'Connessione interrotta durante i test.',
+            errorCategory: 'Servizio non raggiungibile',
+          };
+        }
+        const passed =
+          exec.compiled &&
+          exec.exitCode === 0 &&
+          compareOutputs(exec.stdout, tc.expectedStdout, tc.numericTolerance);
+
+        results.push({
+          testId: tc.id,
+          label: tc.label,
+          passed,
+          stdin: tc.stdin,
+          expectedStdout: tc.expectedStdout,
+          actualStdout: exec.stdout,
+          stderr: exec.stderr || exec.compilerOutput,
+        });
+      }
+
+      const allPassed = results.every((r) => r.passed);
+      return {
+        passed: allPassed,
+        engineUsed: 'gcc-online',
+        engineLabel: 'GCC Online (Compiler Explorer)',
+        summary: allPassed
+          ? `Tutti i ${results.length} test case sono stati superati con GCC reale!`
+          : 'Il programma compila, ma alcuni test case producono un output diverso da quello atteso.',
+        errorCategory: allPassed ? undefined : 'Output non corrispondente',
+        compilerOutput: firstProbe.compilerOutput,
+        testResults: results,
+      };
+    }
+
+    if (mode === 'gcc-online') {
+      return {
+        passed: false,
+        engineUsed: 'gcc-online',
+        engineLabel: 'GCC Online (non raggiungibile)',
+        summary:
+          firstProbe.errorMessage ??
+          'Il servizio GCC remoto non risponde. Puoi passare a "Sandbox Locale" o verificare con Geany.',
+        errorCategory: 'Servizio non raggiungibile',
+      };
+    }
+    // If mode === 'auto' and GCC remote is unreachable, fall through transparently to browser-sandbox!
+  }
+
+  // Browser Sandbox execution
+  const results: TestCaseResult[] = [];
+  let lastVirtualFiles: Record<string, string> = {};
+  let firstErrorType: 'compile' | 'runtime' | 'timeout' | 'memory' | 'unsupported' | undefined;
+  let firstStderr = '';
+  const allWarnings: string[] = [];
+
+  for (const tc of testCases) {
+    const res = executeInBrowserSandbox(code, tc.stdin, tc.virtualInputFiles);
+    lastVirtualFiles = res.virtualFiles;
+    allWarnings.push(...res.memoryWarnings);
+
+    if (!res.success && !firstErrorType) {
+      firstErrorType = res.errorType;
+      firstStderr = res.stderr;
+    }
+
+    let outputMatches =
+      res.success && compareOutputs(res.stdout, tc.expectedStdout, tc.numericTolerance);
+
+    if (res.success && tc.expectedVirtualFile) {
+      const actualFile = res.virtualFiles[tc.expectedVirtualFile.filename] ?? '';
+      const fileMatches = compareOutputs(
+        actualFile,
+        tc.expectedVirtualFile.content,
+        tc.numericTolerance
+      );
+      outputMatches = outputMatches && fileMatches;
+    }
+
+    results.push({
+      testId: tc.id,
+      label: tc.label,
+      passed: outputMatches,
+      stdin: tc.stdin,
+      expectedStdout: tc.expectedStdout,
+      actualStdout: res.stdout,
+      stderr: res.stderr,
+      virtualFiles: res.virtualFiles,
+    });
+  }
+
+  const allPassed = results.every((r) => r.passed) && !firstErrorType;
+  const uniqueWarnings = Array.from(new Set(allWarnings));
+
+  return {
+    passed: allPassed,
+    engineUsed: 'browser-sandbox',
+    engineLabel: usesVirtualFiles
+      ? 'Sandbox C Locale (File Virtuali .dat)'
+      : mode === 'auto'
+      ? 'Sandbox C Locale (Fallback offline)'
+      : 'Sandbox C Locale',
+    summary: allPassed
+      ? `Tutti i ${results.length} test case superati nella Sandbox C locale!`
+      : firstErrorType === 'compile'
+      ? 'Errore di sintassi o compilazione rilevato nel codice C.'
+      : firstErrorType === 'timeout'
+      ? 'Esecuzione interrotta: possibile ciclo infinito.'
+      : firstErrorType === 'memory'
+      ? 'Problema nell’uso di puntatori, memoria dinamica o file.'
+      : 'Alcuni test case non producono ancora l’output o il file atteso.',
+    errorCategory: allPassed ? undefined : classifyError(firstErrorType),
+    compilerOutput: firstStderr || undefined,
+    testResults: results,
+    virtualFilesCreated: lastVirtualFiles,
+    feedbackDetail:
+      uniqueWarnings.length > 0 ? uniqueWarnings.join(' ') : undefined,
+  };
+}
