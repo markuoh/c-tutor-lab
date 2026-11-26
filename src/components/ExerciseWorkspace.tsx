@@ -139,8 +139,14 @@ export function ExerciseWorkspace({
   const [code, setCode] = useState(initialCode);
   const [prediction, setPrediction] = useState('');
   const [selectedOption, setSelectedOption] = useState<number | undefined>(undefined);
-  const [memoryAnswers, setMemoryAnswers] = useState<number[]>([]);
-  const [reorderedBlocks, setReorderedBlocks] = useState<string[]>([]);
+  const [memoryAnswers, setMemoryAnswers] = useState<number[]>(() =>
+    (exercise.memoryQuestions ?? []).map(() => -1)
+  );
+  const [reorderedBlocks, setReorderedBlocks] = useState<string[]>(() =>
+    exercise.reorderBlocks
+      ? deterministicShuffle(exercise.reorderBlocks, exercise.id)
+      : []
+  );
   const [geanyPastedOutput, setGeanyPastedOutput] = useState('');
 
   const [revealedHints, setRevealedHints] = useState<number>(
