@@ -1,5 +1,6 @@
 import { Trophy, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { BreviarioView } from './components/BreviarioView';
 import { DashboardView } from './components/DashboardView';
 import { ExamSimulationView } from './components/ExamSimulationView';
 import { ExerciseWorkspace } from './components/ExerciseWorkspace';
@@ -64,6 +65,8 @@ export default function App() {
             }
           }
         }
+      } else if (h === 'breviario') {
+        setRoute('breviario');
       } else if (h === 'exam') {
         setRoute('exam-sim');
       } else if (h === 'progress') {
@@ -87,6 +90,8 @@ export default function App() {
       window.location.hash = `module/${selectedModuleId}`;
     } else if (nextRoute === 'exercise') {
       window.location.hash = `exercise/${selectedExerciseId}`;
+    } else if (nextRoute === 'breviario') {
+      window.location.hash = 'breviario';
     } else if (nextRoute === 'exam-sim') {
       window.location.hash = 'exam';
     } else if (nextRoute === 'progress') {
@@ -256,6 +261,7 @@ export default function App() {
             onOpenModule={openModule}
             onOpenExercise={openExercise}
             onOpenExamSim={() => navigateTo('exam-sim', 'exam')}
+            onOpenBreviario={() => navigateTo('breviario', 'breviario')}
           />
         )}
 
@@ -284,6 +290,8 @@ export default function App() {
             onOpenExercise={openExercise}
           />
         )}
+
+        {route === 'breviario' && <BreviarioView />}
 
         {route === 'exam-sim' && (
           <ExamSimulationView

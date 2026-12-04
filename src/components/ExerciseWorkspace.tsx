@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  BookMarked,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -16,6 +17,7 @@ import {
   Loader2,
   Play,
   Terminal,
+  X,
   XCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -31,6 +33,7 @@ import {
   ModuleDefinition,
   ProgressState,
 } from '../types/curriculum';
+import { BreviarioContent } from './BreviarioView';
 import { CodeEditor } from './CodeEditor';
 import { MemoryVisualizer } from './MemoryVisualizer';
 import { PlotVisualizer } from './PlotVisualizer';
@@ -165,6 +168,7 @@ export function ExerciseWorkspace({
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
   const [justSolved, setJustSolved] = useState(false);
   const [copiedGeany, setCopiedGeany] = useState(false);
+  const [breviarioOpen, setBreviarioOpen] = useState(false);
 
   useEffect(() => {
     setCode(progress.draftsByExercise[exercise.id] ?? exercise.starterCode ?? '');
@@ -308,13 +312,21 @@ export function ExerciseWorkspace({
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {isAlreadyCompleted && (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mr-2">
               <CheckCircle2 className="h-4 w-4" />
               Completato
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setBreviarioOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A374E] bg-[#182132] px-3 py-2 text-xs font-medium text-sky-300 hover:border-sky-400 cursor-pointer whitespace-nowrap"
+          >
+            <BookMarked className="h-3.5 w-3.5" />
+            <span>Breviario</span>
+          </button>
           {prev && (
             <button
               type="button"
@@ -1092,6 +1104,43 @@ export function ExerciseWorkspace({
           })()}
         </div>
       </div>
+
+      {/* Quick Breviario Modal / Slide-over (non-destructive) */}
+      {breviarioOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Breviario rapido C e Python"
+        >
+          <div className="relative flex h-full w-full max-w-3xl flex-col border-l border-[#232E42] bg-[#0B0F17] shadow-2xl">
+            <div className="flex items-center justify-between gap-4 border-b border-[#232E42] bg-[#131A26] px-6 py-4">
+              <div className="flex items-center gap-2.5">
+                <BookMarked className="h-4 w-4 text-sky-400" />
+                <div>
+                  <h2 className="font-display text-base font-bold text-slate-100">
+                    Breviario rapido C &amp; Python
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Consulta le regole senza perdere il codice che stai scrivendo
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBreviarioOpen(false)}
+                aria-label="Chiudi Breviario"
+                className="rounded-lg border border-[#232E42] bg-[#0B0F17] p-2 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6">
+              <BreviarioContent compact />
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

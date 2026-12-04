@@ -5,6 +5,7 @@ export type AppRoute =
   | 'dashboard'
   | 'module'
   | 'exercise'
+  | 'breviario'
   | 'exam-sim'
   | 'progress'
   | 'geany-guide';
@@ -27,9 +28,9 @@ export function TopBar({
   const navItems: Array<{ id: AppRoute; label: string }> = [
     { id: 'dashboard', label: 'Panoramica' },
     { id: 'module', label: 'Moduli' },
+    { id: 'breviario', label: 'Breviario' },
     { id: 'exam-sim', label: 'Esame' },
     { id: 'progress', label: 'Progressi' },
-    { id: 'geany-guide', label: 'Guida Geany' },
   ];
 
   const handleNav = (id: AppRoute) => {
