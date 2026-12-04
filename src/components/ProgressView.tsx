@@ -69,7 +69,8 @@ export function ProgressView({
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
-    const restored = parseImportedProgressJson(text);
+    const validIds = new Set(allExercises.map((ex) => ex.id));
+    const restored = parseImportedProgressJson(text, validIds);
     if (!restored) {
       setImportFeedback({
         ok: false,
@@ -239,6 +240,121 @@ export function ProgressView({
         </div>
       </section>
 
+      {/* Parziale Readiness by Module */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-lg font-semibold text-slate-100">
+            Prontezza per il Parziale (copertura per modulo)
+          </h2>
+          <span className="text-xs text-slate-400">
+            Punta ad almeno l’80% su ogni modulo chiave prima dell’esame
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {modules.map((mod) => {
+            const modExs = allExercises.filter((e) => e.moduleId === mod.id);
+            const done = modExs.filter((e) => completedSet.has(e.id)).length;
+            const pct = modExs.length > 0 ? Math.round((done / modExs.length) * 100) : 0;
+            return (
+              <div
+                key={mod.id}
+                className="rounded-xl border border-[#232E42] bg-[#131A26] p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-slate-200 truncate">
+                    M{mod.number} · {mod.shortTitle}
+                  </span>
+                  <span className="font-mono text-slate-300 tabular-nums shrink-0">
+                    {done}/{modExs.length} ({pct}%)
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0B0F17]">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      pct >= 80 ? 'bg-emerald-500' : pct > 0 ? 'bg-sky-500' : 'bg-slate-700'
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Exercises with Errors to Review */}
+      {(() => {
+        const errorEntries = allExercises
+          .map((ex) => {
+            const err = progress.errorsByExercise?.[ex.id];
+            const attempts = progress.attemptsByExercise[ex.id] || 0;
+            const isCompleted = completedSet.has(ex.id);
+            if (!err && !(attempts > 1 && !isCompleted)) return null;
+            return { ex, err, attempts, isCompleted };
+          })
+          .filter((item): item is NonNullable<typeof item> => item !== null)
+          .sort((a, b) => {
+            if (a.isCompleted !== b.isCompleted) return a.isCompleted ? 1 : -1;
+            return (b.err?.wrongCount ?? b.attempts) - (a.err?.wrongCount ?? a.attempts);
+          })
+          .slice(0, 8);
+
+        if (errorEntries.length === 0) return null;
+
+        return (
+          <section className="space-y-4">
+            <h2 className="font-display text-lg font-semibold text-slate-100">
+              Ripassa i tuoi errori
+            </h2>
+            <div className="divide-y divide-[#1E293B] rounded-xl border border-[#232E42] bg-[#131A26] overflow-hidden">
+              {errorEntries.map(({ ex, err, attempts, isCompleted }) => {
+                const mod = modules.find((m) => m.id === ex.moduleId);
+                return (
+                  <div
+                    key={ex.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                        <span>{mod ? `M${mod.number} · ${mod.shortTitle}` : ex.moduleId}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-amber-300">
+                          {err?.lastCategory ?? 'Tentativi multipli'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">
+                          {err ? `${err.wrongCount} errori` : `${attempts} tentativi`}
+                        </span>
+                        {isCompleted && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-emerald-400">Poi risolto</span>
+                          </>
+                        )}
+                      </div>
+                      <div className="font-display text-sm font-semibold text-slate-100">
+                        {ex.title}
+                      </div>
+                      {err?.lastMessage && (
+                        <p className="text-xs text-slate-400 line-clamp-1">{err.lastMessage}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenExercise(ex.id)}
+                      className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/20 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {isCompleted ? 'Ripassa' : 'Riprova ora'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
+
       {/* Badges */}
       <section className="space-y-4">
         <h2 className="font-display text-lg font-semibold text-slate-100">
@@ -344,8 +460,6 @@ export function ProgressView({
           </div>
         )}
       </section>
-      {/* Keep unused variable warning away */}
-      <span className="hidden">{completedSet.size}</span>
     </main>
   );
 }

@@ -79,6 +79,23 @@ export interface WhyItWorks {
   };
 }
 
+export interface CodeRequirement {
+  pattern: RegExp;
+  message: string;
+}
+
+export interface ModuleTheorySummary {
+  overview: string;
+  whenToUse: string;
+  keyConcepts: Array<{ label: string; detail: string }>;
+  workedExample: {
+    title: string;
+    code: string;
+    explanation: string;
+  };
+  watchOutFor: string[];
+}
+
 export interface Exercise {
   id: string;
   moduleId: string;
@@ -97,6 +114,8 @@ export interface Exercise {
   expectedOutputSummary?: string;
   /** Used for write / complete / debug */
   testCases?: TestCase[];
+  /** Structural patterns (checked on comment-stripped code) to ensure core learning goal is practiced */
+  requiredCodePatterns?: CodeRequirement[];
   /** Used for predict */
   expectedPrediction?: string;
   /** Used for concept */
@@ -131,6 +150,7 @@ export interface ModuleDefinition {
   difficulty: Difficulty;
   topics: string[];
   isFinalProject?: boolean;
+  theorySummary?: ModuleTheorySummary;
 }
 
 export interface TestCaseResult {
@@ -175,6 +195,13 @@ export interface HistoryEntry {
   xpEarned: number;
 }
 
+export interface ErrorRecord {
+  lastCategory: ErrorCategory;
+  lastMessage: string;
+  wrongCount: number;
+  updatedAt: string;
+}
+
 export interface BadgeDefinition {
   id: string;
   title: string;
@@ -188,6 +215,7 @@ export interface ProgressState {
   attemptsByExercise: Record<string, number>;
   draftsByExercise: Record<string, string>;
   hintsUsedByExercise: Record<string, number>;
+  errorsByExercise?: Record<string, ErrorRecord>;
   lastExerciseId: string | null;
   xp: number;
   streakDays: number;

@@ -23,6 +23,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { getAdjacentExercises } from '../data/exercises';
 import { evaluateExercise } from '../engine/evaluator';
 import {
+  ErrorCategory,
   EvaluationResult,
   ExecutionMode,
   Exercise,
@@ -42,7 +43,11 @@ interface ExerciseWorkspaceProps {
   onHintReveal: (exerciseId: string, level: number) => void;
   onExecutionModeChange: (mode: ExecutionMode) => void;
   onSuccess: (exercise: Exercise) => void;
-  onFailure: (exerciseId: string) => void;
+  onFailure: (
+    exerciseId: string,
+    errorCategory?: ErrorCategory,
+    summary?: string
+  ) => void;
   onBackToModule: (moduleId: string) => void;
   onOpenExercise: (exerciseId: string) => void;
 }
@@ -148,12 +153,13 @@ export function ExerciseWorkspace({
       : []
   );
   const [geanyPastedOutput, setGeanyPastedOutput] = useState('');
+  const [geanyPastedFileContent, setGeanyPastedFileContent] = useState('');
 
   const [revealedHints, setRevealedHints] = useState<number>(
     progress.hintsUsedByExercise[exercise.id] ?? 0
   );
   const [showSolution, setShowSolution] = useState(false);
-  const [capstoneConfirm, setCapstoneConfirm] = useState(false);
+  const [solutionConfirm, setSolutionConfirm] = useState(false);
   const [whyOpen, setWhyOpen] = useState(isAlreadyCompleted);
   const [isRunning, setIsRunning] = useState(false);
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
@@ -171,9 +177,10 @@ export function ExerciseWorkspace({
         : []
     );
     setGeanyPastedOutput('');
+    setGeanyPastedFileContent('');
     setRevealedHints(progress.hintsUsedByExercise[exercise.id] ?? 0);
     setShowSolution(false);
-    setCapstoneConfirm(false);
+    setSolutionConfirm(false);
     setWhyOpen(progress.completedIds.includes(exercise.id));
     setEvaluation(null);
     setJustSolved(false);
@@ -211,6 +218,7 @@ export function ExerciseWorkspace({
           memoryAnswers,
           reorderedBlocks,
           geanyPastedOutput,
+          geanyPastedFileContent,
         },
         progress.preferredExecutionMode
       );
@@ -220,7 +228,7 @@ export function ExerciseWorkspace({
         setJustSolved(true);
         setWhyOpen(true);
       } else {
-        onFailure(exercise.id);
+        onFailure(exercise.id, res.errorCategory, res.summary);
       }
     } finally {
       setIsRunning(false);
@@ -446,8 +454,8 @@ export function ExerciseWorkspace({
             )}
           </section>
 
-          {/* Post-Completion "Perché funziona" */}
-          {(isAlreadyCompleted || justSolved) && (
+          {/* Post-Completion or Revealed Solution "Perché funziona" */}
+          {(isAlreadyCompleted || justSolved || showSolution) && (
             <section className="rounded-xl border border-emerald-500/30 bg-[#111D1E] overflow-hidden">
               <button
                 type="button"
@@ -540,24 +548,30 @@ export function ExerciseWorkspace({
 
           {/* Explicit Opt-in Full Solution Reveal (NEVER shown by default) */}
           <section className="rounded-xl border border-[#232E42] bg-[#131A26] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs font-medium text-slate-400">
                 Soluzione di riferimento
               </span>
 
-              {exercise.isCapstone && !isAlreadyCompleted && !showSolution ? (
-                capstoneConfirm ? (
+              {(exercise.isCapstone || attempts === 0) &&
+              !isAlreadyCompleted &&
+              !justSolved &&
+              !showSolution ? (
+                solutionConfirm ? (
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setShowSolution(true)}
+                      onClick={() => {
+                        setShowSolution(true);
+                        setWhyOpen(true);
+                      }}
                       className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 cursor-pointer"
                     >
                       Conferma: mostra soluzione
                     </button>
                     <button
                       type="button"
-                      onClick={() => setCapstoneConfirm(false)}
+                      onClick={() => setSolutionConfirm(false)}
                       className="rounded-lg border border-[#232E42] px-2.5 py-1.5 text-xs text-slate-300 hover:text-white cursor-pointer"
                     >
                       Annulla
@@ -566,17 +580,25 @@ export function ExerciseWorkspace({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setCapstoneConfirm(true)}
+                    onClick={() => setSolutionConfirm(true)}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A374E] bg-[#182132] px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    <span>Mostra soluzione finale</span>
+                    <span>
+                      {exercise.isCapstone
+                        ? 'Mostra soluzione finale'
+                        : 'Mostra soluzione completa'}
+                    </span>
                   </button>
                 )
               ) : (
                 <button
                   type="button"
-                  onClick={() => setShowSolution((v) => !v)}
+                  onClick={() => {
+                    const nextVal = !showSolution;
+                    setShowSolution(nextVal);
+                    if (nextVal) setWhyOpen(true);
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A374E] bg-[#182132] px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
                 >
                   {showSolution ? (
@@ -593,6 +615,14 @@ export function ExerciseWorkspace({
                 </button>
               )}
             </div>
+
+            {solutionConfirm && !showSolution && (
+              <p className="text-xs text-amber-300">
+                {exercise.isCapstone
+                  ? 'Questo è il progetto integrato finale: prova almeno a impostarlo prima di guardare la soluzione.'
+                  : 'Fai almeno 1 tentativo (o sblocca un suggerimento) prima di guardare la soluzione, così fissi meglio il ragionamento.'}
+              </p>
+            )}
 
             {showSolution && (
               <pre className="rounded-lg border border-[#232E42] bg-[#0B0F17] p-3.5 font-mono text-xs text-emerald-300 overflow-x-auto leading-relaxed">
@@ -613,6 +643,7 @@ export function ExerciseWorkspace({
                   {(
                     [
                       { id: 'auto', label: 'Auto (GCC + Sandbox)' },
+                      { id: 'gcc-online', label: 'Solo GCC Online' },
                       { id: 'browser-sandbox', label: 'Sandbox Browser' },
                       { id: 'geany-local', label: 'Verifica da Geany' },
                     ] as Array<{ id: ExecutionMode; label: string }>
@@ -683,6 +714,24 @@ export function ExerciseWorkspace({
                     placeholder="Incolla qui l'output ottenuto in Geany..."
                     className="w-full rounded-lg border border-[#232E42] bg-[#0B0F17] p-3 font-mono text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-400 focus:outline-none"
                   />
+                  {exercise.testCases?.[0]?.expectedVirtualFile && (
+                    <div className="space-y-1.5 pt-1">
+                      <label className="block text-xs text-sky-300">
+                        Incolla anche il contenuto generato nel file{' '}
+                        <code className="font-mono">
+                          {exercise.testCases[0].expectedVirtualFile.filename}
+                        </code>
+                        :
+                      </label>
+                      <textarea
+                        value={geanyPastedFileContent}
+                        onChange={(e) => setGeanyPastedFileContent(e.target.value)}
+                        rows={3}
+                        placeholder={`Incolla qui il contenuto di ${exercise.testCases[0].expectedVirtualFile.filename}...`}
+                        className="w-full rounded-lg border border-[#232E42] bg-[#0B0F17] p-3 font-mono text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-400 focus:outline-none"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 

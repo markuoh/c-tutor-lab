@@ -655,4 +655,178 @@ plt.show()`,
     },
     commonErrorsSummary: ['Ordine sbagliato tra savefig e show'],
   },
+  {
+    id: 'm6-e11',
+    moduleId: 'mod-6',
+    order: 11,
+    title: 'Scrivere uno script completo: da .dat a PDF',
+    type: 'write',
+    language: 'python',
+    difficulty: 'Intermedio',
+    xp: 35,
+    description:
+      'Scrivi da zero uno script Python che:\n1. Carica due colonne `t` e `y` da `"traiettoria.dat"` usando `np.loadtxt(..., unpack=True)`\n2. Disegna la curva `plt.plot(t, y)`\n3. Imposta le etichette `plt.xlabel("Tempo (s)")` e `plt.ylabel("Quota (m)")`\n4. Salva il grafico in `"traiettoria.pdf"` prima di `plt.show()`.',
+    learningObjective:
+      'Scrivere autonomamente uno script Python completo di lettura dati e salvataggio grafico.',
+    starterCode: `import numpy as np
+import matplotlib.pyplot as plt
+
+# Scrivi qui il caricamento, grafico, etichette, savefig e show
+`,
+    pythonExpectedTokens: [
+      'np.loadtxt("traiettoria.dat",unpack=True)',
+      'plt.plot(',
+      'plt.xlabel(',
+      'plt.ylabel(',
+      'plt.savefig("traiettoria.pdf")',
+      'plt.show()',
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /savefig[\s\S]*plt\.show/,
+        message: 'Attenzione all’ordine: plt.savefig("traiettoria.pdf") deve stare PRIMA di plt.show()!',
+      },
+    ],
+    plotPreview: {
+      title: 'Traiettoria salvata in traiettoria.pdf',
+      xLabel: 'Tempo (s)',
+      yLabel: 'Quota (m)',
+      series: [
+        {
+          label: 'y(t)',
+          color: '#38BDF8',
+          type: 'line',
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 18 },
+            { x: 2, y: 26 },
+            { x: 3, y: 21 },
+            { x: 4, y: 8 },
+          ],
+        },
+      ],
+    },
+    hints: [
+      'Inizia caricando le due colonne: t, y = np.loadtxt("traiettoria.dat", unpack=True).',
+      'Disegna e aggiungi le etichette con plt.plot(t, y), plt.xlabel("Tempo (s)") e plt.ylabel("Quota (m)").',
+      'Chiudi con plt.savefig("traiettoria.pdf") seguito da plt.show().',
+    ],
+    solutionCode: `import numpy as np
+import matplotlib.pyplot as plt
+
+t, y = np.loadtxt("traiettoria.dat", unpack=True)
+plt.plot(t, y)
+plt.xlabel("Tempo (s)")
+plt.ylabel("Quota (m)")
+plt.savefig("traiettoria.pdf")
+plt.show()`,
+    whyItWorks: {
+      stepByStep: [
+        'np.loadtxt(..., unpack=True) separa subito tempo e quota.',
+        'plt.plot + xlabel + ylabel costruiscono un grafico chiaro con unità di misura.',
+        'plt.savefig prima di plt.show esporta il PDF prima che la finestra venga chiusa.',
+      ],
+      keyStatements: [
+        { code: 'plt.savefig("traiettoria.pdf")', meaning: 'Va sempre prima di plt.show().' },
+      ],
+      commonMistakes: [
+        'Mettere savefig dopo plt.show(), salvando un PDF vuoto.',
+      ],
+      alternativeExample: {
+        title: 'Aggiungere la griglia',
+        code: `plt.grid(True)`,
+        note: 'Aiuta a leggere i valori numerici sul grafico.',
+      },
+    },
+    commonErrorsSummary: ['Ordine invertito tra savefig e show'],
+  },
+  {
+    id: 'm6-e12',
+    moduleId: 'mod-6',
+    order: 12,
+    title: 'Scrivere uno script per istogramma con legenda e PDF',
+    type: 'write',
+    language: 'python',
+    difficulty: 'Avanzato',
+    xp: 40,
+    description:
+      'Scrivi uno script Python che:\n1. Carica un vettore `campioni` da `"campioni.dat"` con `np.loadtxt("campioni.dat")`\n2. Disegna l’istogramma con `plt.hist(campioni, bins=15, density=True, label="Dati")`\n3. Mostra la legenda (`plt.legend()`), imposta `plt.xlabel("Valore")`, salva in `"istogramma.pdf"` e chiama `plt.show()`.',
+    learningObjective:
+      'Produrre un istogramma normalizzato completo di legenda e salvataggio PDF pronto per una simulazione.',
+    starterCode: `import numpy as np
+import matplotlib.pyplot as plt
+
+# Carica campioni.dat, crea l'istogramma normalizzato e salva in istogramma.pdf
+`,
+    pythonExpectedTokens: [
+      'np.loadtxt("campioni.dat")',
+      'plt.hist(',
+      'bins=15',
+      'density=True',
+      'plt.legend()',
+      'plt.xlabel(',
+      'plt.savefig("istogramma.pdf")',
+      'plt.show()',
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /savefig[\s\S]*plt\.show/,
+        message: 'Chiama plt.savefig("istogramma.pdf") PRIMA di plt.show().',
+      },
+    ],
+    plotPreview: {
+      title: 'Istogramma normalizzato (15 bins)',
+      xLabel: 'Valore',
+      yLabel: 'Densità',
+      series: [
+        {
+          label: 'Dati',
+          color: '#10B981',
+          type: 'bar',
+          points: [
+            { x: -2.0, y: 0.06 },
+            { x: -1.3, y: 0.16 },
+            { x: -0.6, y: 0.33 },
+            { x: 0.0, y: 0.40 },
+            { x: 0.6, y: 0.33 },
+            { x: 1.3, y: 0.16 },
+            { x: 2.0, y: 0.06 },
+          ],
+        },
+      ],
+    },
+    hints: [
+      'Prima riga: campioni = np.loadtxt("campioni.dat").',
+      'Istogramma: plt.hist(campioni, bins=15, density=True, label="Dati").',
+      'Poi plt.xlabel("Valore"), plt.legend(), plt.savefig("istogramma.pdf") e plt.show().',
+    ],
+    solutionCode: `import numpy as np
+import matplotlib.pyplot as plt
+
+campioni = np.loadtxt("campioni.dat")
+plt.hist(campioni, bins=15, density=True, label="Dati")
+plt.xlabel("Valore")
+plt.legend()
+plt.savefig("istogramma.pdf")
+plt.show()`,
+    whyItWorks: {
+      stepByStep: [
+        'Quando il file .dat ha una sola colonna, np.loadtxt restituisce direttamente un array 1D.',
+        'density=True permette di confrontare le barre con una funzione di densità di probabilità.',
+        'label="Dati" + plt.legend() mostrano la legenda dell’istogramma.',
+      ],
+      keyStatements: [
+        { code: 'density=True', meaning: 'Normalizza l’area totale dell’istogramma a 1.' },
+      ],
+      commonMistakes: [
+        'Dimenticare label= dentro plt.hist() quando poi si chiama plt.legend().',
+      ],
+      alternativeExample: {
+        title: 'Trasparenza e bordi alle barre',
+        code: `plt.hist(campioni, bins=15, density=True, edgecolor="black", alpha=0.7)`,
+        note: 'Rende più nette le singole colonne dell’istogramma.',
+      },
+    },
+    commonErrorsSummary: ['Dimenticare density=True o mettere savefig dopo show'],
+  },
 ];

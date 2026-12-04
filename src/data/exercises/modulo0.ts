@@ -396,6 +396,12 @@ int main(void) {
       { id: 'tc-1', label: 'Quadrato di 6', stdin: '6', expectedStdout: '36' },
       { id: 'tc-2', label: 'Quadrato di -4', stdin: '-4', expectedStdout: '16' },
     ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bint\s+quadrato\s*\(/,
+        message: 'Devi definire la funzione richiesta: int quadrato(int x).',
+      },
+    ],
     hints: [
       'La funzione deve essere definita prima del main (oppure dichiarata con un prototipo prima del main).',
       'Dentro int quadrato(int x), usa return x * x;.',

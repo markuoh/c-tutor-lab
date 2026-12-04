@@ -75,6 +75,20 @@ int main(void) {
         numericTolerance: 0.15,
       },
     ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bvoid\s+aggiornaRazzo\s*\(/,
+        message: 'Devi implementare la funzione void aggiornaRazzo(double *y, double *v, double *m, ...).',
+      },
+      {
+        pattern: /\bmalloc\s*\(/,
+        message: 'Alloca dinamicamente l’array quote di dimensione N usando malloc.',
+      },
+      {
+        pattern: /\bfree\s*\(/,
+        message: 'Libera la memoria dell’array quote chiamando free(quote); prima di terminare.',
+      },
+    ],
     plotPreview: {
       title: 'Traiettoria tipica del razzo (salita a spinta + fase balistica)',
       xLabel: 'Tempo (s)',

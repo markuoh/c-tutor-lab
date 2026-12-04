@@ -62,7 +62,9 @@ class InterpreterError extends Error {
 }
 
 function preprocessC(source: string): { code: string; defines: Record<string, string> } {
-  const defines: Record<string, string> = {};
+  const defines: Record<string, string> = {
+    M_PI: '3.14159265358979323846',
+  };
   const lines = source.replace(/\r\n/g, '\n').split('\n');
   const outLines: string[] = [];
   let inBlockComment = false;
@@ -268,6 +270,7 @@ function tokenize(code: string): Token[] {
 interface CType {
   base: 'int' | 'float' | 'double' | 'char' | 'void' | 'FILE';
   pointerDepth: number;
+  rowCols?: number;
 }
 
 function isFloatType(t: CType): boolean {
@@ -316,6 +319,7 @@ interface VarDeclItem {
   name: string;
   ctype: CType;
   arraySize?: Expr | null; // null = unsized [], undefined = not array
+  arrayCols?: Expr | null; // defined if 2D array [][]
   init?: Expr;
 }
 
@@ -336,6 +340,7 @@ interface FuncParam {
   name: string;
   ctype: CType;
   isArray?: boolean;
+  arrayCols?: number;
 }
 
 interface FuncDef {
@@ -455,19 +460,34 @@ class Parser {
                 pName = this.consume().value;
               }
               let isArray = false;
+              let arrayCols: number | undefined = undefined;
               if (this.match('[')) {
                 isArray = true;
                 if (this.peek().value !== ']') {
                   this.parseExpr();
                 }
                 this.expect(']');
+                if (this.match('[')) {
+                  if (this.peek().value !== ']') {
+                    const colExpr = this.parseExpr();
+                    if (colExpr.kind === 'num') {
+                      arrayCols = Math.max(1, Math.trunc(colExpr.value));
+                    }
+                  }
+                  this.expect(']');
+                }
               }
               params.push({
                 name: pName,
                 ctype: isArray
-                  ? { base: pType.base, pointerDepth: pType.pointerDepth + 1 }
+                  ? {
+                      base: pType.base,
+                      pointerDepth: pType.pointerDepth + 1,
+                      rowCols: arrayCols,
+                    }
                   : pType,
                 isArray,
+                arrayCols,
               });
               if (!this.match(',')) break;
             }
@@ -515,6 +535,7 @@ class Parser {
         );
       }
       let arraySize: Expr | null | undefined = undefined;
+      let arrayCols: Expr | null | undefined = undefined;
       if (this.match('[')) {
         if (this.peek().value === ']') {
           arraySize = null;
@@ -522,6 +543,14 @@ class Parser {
           arraySize = this.parseExpr();
         }
         this.expect(']');
+        if (this.match('[')) {
+          if (this.peek().value === ']') {
+            arrayCols = null;
+          } else {
+            arrayCols = this.parseExpr();
+          }
+          this.expect(']');
+        }
       }
       let init: Expr | undefined = undefined;
       if (this.match('=')) {
@@ -535,6 +564,7 @@ class Parser {
         name: nameTok.value,
         ctype: { base, pointerDepth },
         arraySize,
+        arrayCols,
         init,
       });
       if (!this.match(',')) break;
@@ -550,7 +580,11 @@ class Parser {
     const items: Expr[] = [];
     if (this.peek().value !== '}') {
       while (true) {
-        items.push(this.parseAssign());
+        if (this.peek().value === '{') {
+          items.push(this.parseInitList());
+        } else {
+          items.push(this.parseAssign());
+        }
         if (!this.match(',')) break;
         if (this.peek().value === '}') break;
       }
@@ -881,6 +915,7 @@ interface RuntimeVal {
 interface HeapBlock {
   baseAddr: number;
   count: number;
+  bytesRequested: number;
   elemSize: number;
   freed: boolean;
 }
@@ -890,6 +925,7 @@ interface VarBinding {
   ctype: CType;
   isArray: boolean;
   arrayCount?: number;
+  arrayCols?: number;
 }
 
 class ControlSignal {
@@ -985,7 +1021,7 @@ class VirtualMachine {
     return base;
   }
 
-  checkAddressAccess(addr: number, line: number): void {
+  checkAddressAccess(addr: number, line: number, accessType?: CType): void {
     if (addr === 0) {
       throw new InterpreterError(
         `Dereferenziazione di puntatore NULL alla riga ${line}.`,
@@ -997,23 +1033,38 @@ class VirtualMachine {
       const block = this.heapBlocks.find(
         (b) => addr >= b.baseAddr && addr < b.baseAddr + b.count + 2
       );
-      if (block?.freed) {
+      if (!block) {
+        throw new InterpreterError(
+          `Accesso a memoria dinamica non valida alla riga ${line}.`,
+          'memory',
+          line
+        );
+      }
+      if (block.freed) {
         throw new InterpreterError(
           `Accesso a memoria già liberata con free() (use-after-free) alla riga ${line}.`,
           'memory',
           line
         );
       }
-      if (block && addr >= block.baseAddr + block.count) {
+      const elemBytes = accessType ? sizeOfType(accessType) : 1;
+      const idx = addr - block.baseAddr;
+      if (idx < 0 || addr >= block.baseAddr + block.count) {
         throw new InterpreterError(
           `Accesso fuori dai limiti dell'array dinamico alla riga ${line}.`,
           'memory',
           line
         );
       }
+      if ((idx + 1) * elemBytes > block.bytesRequested) {
+        throw new InterpreterError(
+          `Memoria dinamica insufficiente per accedere all'elemento [${idx}] alla riga ${line} (allocati ${block.bytesRequested} byte, servono ${(idx + 1) * elemBytes} byte; hai usato sizeof?).`,
+          'memory',
+          line
+        );
+      }
     }
     if (!this.memory.has(addr)) {
-      // Allow reading uninitialized stack slot with 0? If it wasn't ever allocated, error!
       if (addr < 0x1000 || addr >= this.nextStackAddr) {
         if (addr < 0x20000) {
           throw new InterpreterError(
@@ -1026,13 +1077,13 @@ class VirtualMachine {
     }
   }
 
-  readMem(addr: number, line: number): number {
-    this.checkAddressAccess(addr, line);
+  readMem(addr: number, line: number, accessType?: CType): number {
+    this.checkAddressAccess(addr, line, accessType);
     return this.memory.get(addr) ?? 0;
   }
 
   writeMem(addr: number, val: number, ctype: CType, line: number): number {
-    this.checkAddressAccess(addr, line);
+    this.checkAddressAccess(addr, line, ctype);
     const coerced = this.coerce(val, ctype);
     this.memory.set(addr, coerced);
     return coerced;
@@ -1244,6 +1295,65 @@ class VirtualMachine {
   }
 
   execVarDecl(item: VarDeclItem, line: number): void {
+    if (item.arrayCols !== undefined) {
+      let cols = 0;
+      if (item.arrayCols !== null) {
+        cols = Math.max(1, Math.trunc(this.evalExpr(item.arrayCols).num));
+      } else if (item.init?.kind === 'initList' && item.init.items[0]?.kind === 'initList') {
+        cols = Math.max(1, item.init.items[0].items.length);
+      } else {
+        cols = 1;
+      }
+
+      const rowVals: number[] = [];
+      let inferredRows = 1;
+      if (item.init?.kind === 'initList') {
+        const hasNestedRows = item.init.items.some((e) => e.kind === 'initList');
+        if (hasNestedRows) {
+          inferredRows = item.init.items.length;
+          for (const rowExpr of item.init.items) {
+            if (rowExpr.kind === 'initList') {
+              for (let c = 0; c < cols; c++) {
+                rowVals.push(
+                  c < rowExpr.items.length ? this.evalExpr(rowExpr.items[c]).num : 0
+                );
+              }
+            } else {
+              rowVals.push(this.evalExpr(rowExpr).num);
+              for (let c = 1; c < cols; c++) rowVals.push(0);
+            }
+          }
+        } else {
+          for (const e of item.init.items) {
+            rowVals.push(this.evalExpr(e).num);
+          }
+          inferredRows = Math.max(1, Math.ceil(rowVals.length / cols));
+        }
+      }
+
+      const rows =
+        item.arraySize === null || item.arraySize === undefined
+          ? Math.max(1, inferredRows)
+          : Math.max(1, Math.trunc(this.evalExpr(item.arraySize).num));
+      const totalCount = rows * cols;
+      const base = this.allocStackSlots(totalCount, true);
+      for (let i = 0; i < Math.min(totalCount, rowVals.length); i++) {
+        this.memory.set(base + i, this.coerce(rowVals[i], item.ctype));
+      }
+      this.declareVar(item.name, {
+        addr: base,
+        ctype: {
+          base: item.ctype.base,
+          pointerDepth: item.ctype.pointerDepth + 1,
+          rowCols: cols,
+        },
+        isArray: true,
+        arrayCount: totalCount,
+        arrayCols: cols,
+      });
+      return;
+    }
+
     if (item.arraySize !== undefined) {
       let count = 0;
       const initVals: number[] = [];
@@ -1276,14 +1386,13 @@ class VirtualMachine {
     }
 
     const addr = this.allocStackSlots(1, false);
+    this.memory.set(addr, 0);
+    // Declare before evaluating initializer so idioms like `int *p = malloc(sizeof *p);` resolve cleanly
+    this.declareVar(item.name, { addr, ctype: item.ctype, isArray: false });
     if (item.init) {
       const val = this.evalExpr(item.init);
       this.memory.set(addr, this.coerce(val.num, item.ctype));
-    } else {
-      // Uninitialized stack variable: mark in map as 0? Wait - keep absent unless written or allow reading
-      this.memory.set(addr, 0);
     }
-    this.declareVar(item.name, { addr, ctype: item.ctype, isArray: false });
     void line;
   }
 
@@ -1315,6 +1424,13 @@ class VirtualMachine {
     }
     if (expr.kind === 'index') {
       const baseVal = this.evalExpr(expr.target);
+      if (baseVal.ctype.rowCols !== undefined) {
+        throw new InterpreterError(
+          `Impossibile assegnare direttamente a una riga di matrice alla riga ${expr.line}.`,
+          'compile',
+          expr.line
+        );
+      }
       const idx = Math.trunc(this.evalExpr(expr.index).num);
       const addr = Math.trunc(baseVal.num) + idx;
       return {
@@ -1358,11 +1474,23 @@ class VirtualMachine {
         if (b.isArray) {
           return { num: b.addr, ctype: b.ctype };
         }
-        return { num: this.readMem(b.addr, expr.line), ctype: b.ctype };
+        return { num: this.readMem(b.addr, expr.line, b.ctype), ctype: b.ctype };
       }
       case 'index': {
-        const lv = this.resolveLValueAddress(expr);
-        return { num: this.readMem(lv.addr, expr.line), ctype: lv.ctype };
+        const baseVal = this.evalExpr(expr.target);
+        const idx = Math.trunc(this.evalExpr(expr.index).num);
+        if (baseVal.ctype.rowCols !== undefined) {
+          return {
+            num: Math.trunc(baseVal.num) + idx * baseVal.ctype.rowCols,
+            ctype: { base: baseVal.ctype.base, pointerDepth: baseVal.ctype.pointerDepth },
+          };
+        }
+        const addr = Math.trunc(baseVal.num) + idx;
+        const elemType: CType = {
+          base: baseVal.ctype.base,
+          pointerDepth: Math.max(0, baseVal.ctype.pointerDepth - 1),
+        };
+        return { num: this.readMem(addr, expr.line, elemType), ctype: elemType };
       }
       case 'cast': {
         const val = this.evalExpr(expr.expr);
@@ -1383,6 +1511,15 @@ class VirtualMachine {
           }
           return { num: sizeOfType(b.ctype), ctype: { base: 'int', pointerDepth: 0 } };
         }
+        if (expr.expr.kind === 'unary' && expr.expr.op === '*' && expr.expr.expr.kind === 'var') {
+          const b = this.lookupVar(expr.expr.expr.name, expr.line);
+          if (b.ctype.pointerDepth > 0) {
+            return {
+              num: sizeOfType({ base: b.ctype.base, pointerDepth: b.ctype.pointerDepth - 1 }),
+              ctype: { base: 'int', pointerDepth: 0 },
+            };
+          }
+        }
         const v = this.evalExpr(expr.expr);
         return { num: sizeOfType(v.ctype), ctype: { base: 'int', pointerDepth: 0 } };
       }
@@ -1396,7 +1533,7 @@ class VirtualMachine {
         }
         if (expr.op === '*') {
           const lv = this.resolveLValueAddress(expr);
-          return { num: this.readMem(lv.addr, expr.line), ctype: lv.ctype };
+          return { num: this.readMem(lv.addr, expr.line, lv.ctype), ctype: lv.ctype };
         }
         if (expr.op === '++' || expr.op === '--') {
           const lv = this.resolveLValueAddress(expr.expr);
@@ -1648,13 +1785,18 @@ class VirtualMachine {
       if (totalBytes <= 0) {
         return { num: 0, ctype: { base: 'void', pointerDepth: 1 } };
       }
-      // Allocate generous slots (at least ceil(totalBytes / 4) or vals[0] elements)
       const slotCount = Math.max(1, totalBytes);
       const baseAddr = this.nextHeapAddr;
       this.nextHeapAddr += slotCount + 8;
-      this.heapBlocks.push({ baseAddr, count: slotCount, elemSize: 1, freed: false });
+      this.heapBlocks.push({
+        baseAddr,
+        count: slotCount,
+        bytesRequested: totalBytes,
+        elemSize: 1,
+        freed: false,
+      });
       for (let i = 0; i < slotCount; i++) {
-        this.memory.set(baseAddr + i, isCalloc ? 0 : 0);
+        this.memory.set(baseAddr + i, 0);
       }
       return { num: baseAddr, ctype: { base: 'void', pointerDepth: 1 } };
     }
@@ -1810,6 +1952,11 @@ class VirtualMachine {
       }
       case 'time':
         return intRet(1700000000);
+      case 'perror': {
+        const msg = args[0]?.strVal ?? 'Errore';
+        this.stderr += `${msg}: No such file or directory\n`;
+        return { num: 0, ctype: { base: 'void', pointerDepth: 0 } };
+      }
     }
 
     const userFn = this.ast.functions[name];

@@ -1,4 +1,5 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, Lock, Play } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronDown, ChevronUp, Lock, Play } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { getExercisesByModule } from '../data/exercises';
 import { ExerciseType, ModuleDefinition, ProgressState } from '../types/curriculum';
 import { isExerciseUnlockedInModule } from '../utils/storage';
@@ -35,6 +36,12 @@ export function ModuleView({
   const completedSet = new Set(progress.completedIds);
   const doneCount = exercises.filter((e) => completedSet.has(e.id)).length;
   const percent = exercises.length > 0 ? Math.round((doneCount / exercises.length) * 100) : 0;
+
+  const [theoryOpen, setTheoryOpen] = useState(doneCount === 0);
+
+  useEffect(() => {
+    setTheoryOpen(doneCount === 0);
+  }, [mod.id, doneCount]);
 
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
@@ -105,6 +112,98 @@ export function ModuleView({
           </div>
         </div>
       </section>
+
+      {/* Collapsible Quick Theory Guide */}
+      {mod.theorySummary && (
+        <section className="rounded-xl border border-[#232E42] bg-[#131A26] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setTheoryOpen((v) => !v)}
+            className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left hover:bg-[#182132]/60 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <BookOpen className="h-4 w-4 text-sky-400 shrink-0" />
+              <div>
+                <h2 className="font-display text-sm sm:text-base font-semibold text-slate-100">
+                  Guida teorica rapida — Studia prima di iniziare
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Concetti essenziali, esempio commentato ed errori tipici da evitare in questo modulo
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-400 shrink-0">
+              <span>{theoryOpen ? 'Nascondi teoria' : 'Apri teoria'}</span>
+              {theoryOpen ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </span>
+          </button>
+
+          {theoryOpen && (
+            <div className="border-t border-[#1E293B] p-6 space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="rounded-lg border border-[#232E42] bg-[#0D121C] p-4 space-y-1.5">
+                  <div className="text-xs font-semibold text-sky-400">Cos’è e a cosa serve</div>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {mod.theorySummary.overview}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[#232E42] bg-[#0D121C] p-4 space-y-1.5">
+                  <div className="text-xs font-semibold text-emerald-400">Quando e perché usarlo</div>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {mod.theorySummary.whenToUse}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold text-slate-200">Concetti chiave</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {mod.theorySummary.keyConcepts.map((kc, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-lg border border-[#232E42] bg-[#0D121C] p-3.5 space-y-1"
+                    >
+                      <div className="font-mono text-xs font-semibold text-sky-300">
+                        {kc.label}
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">{kc.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div className="lg:col-span-7 space-y-2">
+                  <div className="text-xs font-semibold text-slate-200">
+                    Esempio commentato: {mod.theorySummary.workedExample.title}
+                  </div>
+                  <pre className="rounded-lg border border-[#232E42] bg-[#0B0F17] p-4 font-mono text-xs text-slate-200 overflow-x-auto leading-relaxed">
+                    {mod.theorySummary.workedExample.code}
+                  </pre>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    {mod.theorySummary.workedExample.explanation}
+                  </p>
+                </div>
+
+                <div className="lg:col-span-5 rounded-lg border border-amber-500/30 bg-[#191614] p-4 space-y-2">
+                  <div className="text-xs font-semibold text-amber-300">
+                    Errori tipici da evitare
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1.5 text-xs text-slate-300 leading-relaxed">
+                    {mod.theorySummary.watchOutFor.map((warn, idx) => (
+                      <li key={idx}>{warn}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Exercise Sequence List */}
       <section className="space-y-3">

@@ -1,5 +1,8 @@
 import {
   BadgeDefinition,
+  ErrorCategory,
+  ErrorRecord,
+  ExecutionMode,
   Exercise,
   HistoryEntry,
   ModuleDefinition,
@@ -49,7 +52,7 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     id: 'halfway-hero',
     title: 'Metà Percorso',
     description: 'Hai superato metà degli esercizi dell’intero programma.',
-    criteriaText: 'Completa almeno 46 esercizi',
+    criteriaText: 'Completa almeno metà degli esercizi',
   },
   {
     id: 'rocket-engineer',
@@ -107,6 +110,7 @@ export function getDefaultProgress(): ProgressState {
     attemptsByExercise: {},
     draftsByExercise: {},
     hintsUsedByExercise: {},
+    errorsByExercise: {},
     lastExerciseId: null,
     xp: 0,
     streakDays: 0,
@@ -123,11 +127,15 @@ export function loadProgress(): ProgressState {
     if (!raw) return getDefaultProgress();
     const parsed = JSON.parse(raw) as Partial<ProgressState>;
     const defaults = getDefaultProgress();
-    const studyDates = Array.isArray(parsed.studyDates) ? parsed.studyDates : [];
+    const studyDates = Array.isArray(parsed.studyDates)
+      ? parsed.studyDates.filter((d): d is string => typeof d === 'string')
+      : [];
     return {
       ...defaults,
       ...parsed,
-      completedIds: Array.isArray(parsed.completedIds) ? parsed.completedIds : [],
+      completedIds: Array.isArray(parsed.completedIds)
+        ? parsed.completedIds.filter((id): id is string => typeof id === 'string')
+        : [],
       attemptsByExercise:
         parsed.attemptsByExercise && typeof parsed.attemptsByExercise === 'object'
           ? parsed.attemptsByExercise
@@ -140,9 +148,15 @@ export function loadProgress(): ProgressState {
         parsed.hintsUsedByExercise && typeof parsed.hintsUsedByExercise === 'object'
           ? parsed.hintsUsedByExercise
           : {},
+      errorsByExercise:
+        parsed.errorsByExercise && typeof parsed.errorsByExercise === 'object'
+          ? parsed.errorsByExercise
+          : {},
       studyDates,
       streakDays: computeStreak(studyDates),
-      unlockedBadges: Array.isArray(parsed.unlockedBadges) ? parsed.unlockedBadges : [],
+      unlockedBadges: Array.isArray(parsed.unlockedBadges)
+        ? parsed.unlockedBadges.filter((b): b is string => typeof b === 'string')
+        : [],
       history: Array.isArray(parsed.history) ? parsed.history : [],
       preferredExecutionMode: parsed.preferredExecutionMode || 'auto',
     };
@@ -285,12 +299,24 @@ export function recordExerciseCompletion(
 
 export function recordFailedAttempt(
   prev: ProgressState,
-  exerciseId: string
+  exerciseId: string,
+  errorCategory?: ErrorCategory,
+  errorMessage?: string
 ): ProgressState {
   const today = getTodayLocalDate();
   const studyDates = prev.studyDates.includes(today)
     ? prev.studyDates
     : [...prev.studyDates, today];
+  const prevErr = prev.errorsByExercise?.[exerciseId];
+  const nextErrors: Record<string, ErrorRecord> = {
+    ...(prev.errorsByExercise ?? {}),
+    [exerciseId]: {
+      lastCategory: errorCategory ?? 'Output non corrispondente',
+      lastMessage: errorMessage ?? 'Verifica non superata',
+      wrongCount: (prevErr?.wrongCount ?? 0) + 1,
+      updatedAt: new Date().toISOString(),
+    },
+  };
   const nextState: ProgressState = {
     ...prev,
     lastExerciseId: exerciseId,
@@ -300,6 +326,7 @@ export function recordFailedAttempt(
       ...prev.attemptsByExercise,
       [exerciseId]: (prev.attemptsByExercise[exerciseId] || 0) + 1,
     },
+    errorsByExercise: nextErrors,
   };
   saveProgress(nextState);
   return nextState;
@@ -359,43 +386,122 @@ export function exportProgressJson(state: ProgressState): string {
   );
 }
 
-export function parseImportedProgressJson(raw: string): ProgressState | null {
+const VALID_MODES = new Set<ExecutionMode>([
+  'auto',
+  'gcc-online',
+  'browser-sandbox',
+  'geany-local',
+]);
+
+export function parseImportedProgressJson(
+  raw: string,
+  validExerciseIds?: Set<string>
+): ProgressState | null {
   try {
     const parsed = JSON.parse(raw);
     const candidate = parsed?.progress ?? parsed;
-    if (!candidate || typeof candidate !== 'object') return null;
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
     if (!Array.isArray(candidate.completedIds)) return null;
 
     const defaults = getDefaultProgress();
     const studyDates = Array.isArray(candidate.studyDates)
-      ? candidate.studyDates.filter((d: unknown) => typeof d === 'string')
+      ? candidate.studyDates.filter(
+          (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+        )
       : [];
+
+    const rawCompleted = candidate.completedIds.filter(
+      (x: unknown): x is string =>
+        typeof x === 'string' && (!validExerciseIds || validExerciseIds.has(x))
+    );
+    const completedIds = Array.from(new Set<string>(rawCompleted));
+
+    const sanitizeNumRecord = (obj: unknown): Record<string, number> => {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+      const out: Record<string, number> = {};
+      for (const [k, v] of Object.entries(obj)) {
+        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+          out[k] = v;
+        }
+      }
+      return out;
+    };
+
+    const sanitizeStrRecord = (obj: unknown): Record<string, string> => {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(obj)) {
+        if (typeof v === 'string') out[k] = v;
+      }
+      return out;
+    };
+
+    const history: HistoryEntry[] = Array.isArray(candidate.history)
+      ? candidate.history
+          .filter(
+            (item: unknown): item is HistoryEntry =>
+              Boolean(item) &&
+              typeof item === 'object' &&
+              typeof (item as HistoryEntry).exerciseId === 'string' &&
+              typeof (item as HistoryEntry).exerciseTitle === 'string' &&
+              typeof (item as HistoryEntry).moduleId === 'string' &&
+              typeof (item as HistoryEntry).completedAt === 'string' &&
+              !Number.isNaN(Date.parse((item as HistoryEntry).completedAt)) &&
+              typeof (item as HistoryEntry).attemptsUsed === 'number' &&
+              typeof (item as HistoryEntry).xpEarned === 'number'
+          )
+          .slice(0, 150)
+      : [];
+
+    const errorsByExercise: Record<string, ErrorRecord> = {};
+    if (
+      candidate.errorsByExercise &&
+      typeof candidate.errorsByExercise === 'object' &&
+      !Array.isArray(candidate.errorsByExercise)
+    ) {
+      for (const [k, v] of Object.entries(candidate.errorsByExercise)) {
+        if (
+          v &&
+          typeof v === 'object' &&
+          typeof (v as ErrorRecord).lastCategory === 'string' &&
+          typeof (v as ErrorRecord).lastMessage === 'string' &&
+          typeof (v as ErrorRecord).wrongCount === 'number' &&
+          typeof (v as ErrorRecord).updatedAt === 'string'
+        ) {
+          errorsByExercise[k] = v as ErrorRecord;
+        }
+      }
+    }
+
+    const modeCandidate = candidate.preferredExecutionMode;
+    const preferredExecutionMode: ExecutionMode =
+      typeof modeCandidate === 'string' && VALID_MODES.has(modeCandidate as ExecutionMode)
+        ? (modeCandidate as ExecutionMode)
+        : 'auto';
 
     const restored: ProgressState = {
       ...defaults,
-      completedIds: candidate.completedIds.filter((x: unknown) => typeof x === 'string'),
-      attemptsByExercise:
-        candidate.attemptsByExercise && typeof candidate.attemptsByExercise === 'object'
-          ? candidate.attemptsByExercise
-          : {},
-      draftsByExercise:
-        candidate.draftsByExercise && typeof candidate.draftsByExercise === 'object'
-          ? candidate.draftsByExercise
-          : {},
-      hintsUsedByExercise:
-        candidate.hintsUsedByExercise && typeof candidate.hintsUsedByExercise === 'object'
-          ? candidate.hintsUsedByExercise
-          : {},
+      completedIds,
+      attemptsByExercise: sanitizeNumRecord(candidate.attemptsByExercise),
+      draftsByExercise: sanitizeStrRecord(candidate.draftsByExercise),
+      hintsUsedByExercise: sanitizeNumRecord(candidate.hintsUsedByExercise),
+      errorsByExercise,
       lastExerciseId:
-        typeof candidate.lastExerciseId === 'string' ? candidate.lastExerciseId : null,
-      xp: typeof candidate.xp === 'number' ? candidate.xp : 0,
+        typeof candidate.lastExerciseId === 'string' &&
+        (!validExerciseIds || validExerciseIds.has(candidate.lastExerciseId))
+          ? candidate.lastExerciseId
+          : null,
+      xp:
+        typeof candidate.xp === 'number' && Number.isFinite(candidate.xp)
+          ? Math.max(0, Math.trunc(candidate.xp))
+          : 0,
       studyDates,
       streakDays: computeStreak(studyDates),
       unlockedBadges: Array.isArray(candidate.unlockedBadges)
-        ? candidate.unlockedBadges
+        ? candidate.unlockedBadges.filter((b: unknown): b is string => typeof b === 'string')
         : [],
-      history: Array.isArray(candidate.history) ? candidate.history : [],
-      preferredExecutionMode: candidate.preferredExecutionMode || 'auto',
+      history,
+      preferredExecutionMode,
     };
     return restored;
   } catch {

@@ -95,6 +95,25 @@ export function GeanyGuideView() {
               risultato dal terminale e incollalo nella casella di verifica.
             </span>
           </li>
+          <li className="flex items-start gap-3">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-1" />
+            <span>
+              <strong>File <code className="font-mono">.dat</code> (Modulo 5):</strong> se
+              testi un programma in locale con <code className="font-mono">fopen("dati.dat", "r")</code>,
+              salva il file <code className="font-mono">.dat</code> esattamente nella stessa cartella
+              del tuo file <code className="font-mono">.c</code>. Se il programma scrive un file di uscita,
+              aprilo e incollane il contenuto nella seconda casella di verifica.
+            </span>
+          </li>
+          <li className="flex items-start gap-3">
+            <CheckCircle2 className="h-4 w-4 text-amber-400 shrink-0 mt-1" />
+            <span>
+              <strong>Grafici Python (Modulo 6):</strong> l’app verifica sintassi e struttura
+              NumPy/Matplotlib; per vedere i PDF generati sul tuo PC salva lo script come{' '}
+              <code className="font-mono text-sky-300">grafico.py</code> ed eseguilo da terminale
+              con <code className="font-mono text-sky-300">python3 grafico.py</code>.
+            </span>
+          </li>
         </ol>
       </section>
     </main>

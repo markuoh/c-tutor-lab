@@ -763,6 +763,12 @@ int main(void) {
     testCases: [
       { id: 'tc-1', label: 'Somma {5,10,15,20}', stdin: '', expectedStdout: '50' },
     ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bint\s+sommaArray\s*\(/,
+        message: 'Devi scrivere e chiamare la funzione int sommaArray(int v[], int n).',
+      },
+    ],
     hints: [
       'La firma della funzione è int sommaArray(int v[], int n).',
       'Dentro la funzione usa un ciclo for da 0 a n-1 per sommare v[i] e poi return s;.',
@@ -804,4 +810,302 @@ int main(void) {
     },
     commonErrorsSummary: ['Mettere [] nella chiamata alla funzione'],
   },
+  {
+    id: 'm2-e13',
+    moduleId: 'mod-2',
+    order: 13,
+    title: 'Matrice 2D: dichiarazione e stampa',
+    type: 'complete',
+    language: 'c',
+    difficulty: 'Base',
+    xp: 30,
+    description:
+      'Completa il programma per dichiarare una matrice `2x3` (`2` righe e `3` colonne) con i valori `{1, 2, 3}` nella prima riga e `{4, 5, 6}` nella seconda, e stamparla riga per riga.',
+    learningObjective:
+      'Dichiarare una matrice bidimensionale int m[R][C] e scorrerla con due cicli for annidati.',
+    starterCode: `#include <stdio.h>
+
+int main(void) {
+    int mat[2][3] = {
+        {1, 2, 3},
+        {4, 5, 6}
+    };
+    for (int i = 0; i < ___; i++) {
+        for (int j = 0; j < ___; j++) {
+            printf("%d ", mat[___][___]);
+        }
+        printf("\\n");
+    }
+    return 0;
+}
+`,
+    expectedOutputSummary: '1 2 3\n4 5 6',
+    testCases: [
+      { id: 'tc-1', label: 'Stampa matrice 2x3', stdin: '', expectedStdout: '1 2 3\n4 5 6' },
+    ],
+    hints: [
+      'Il ciclo esterno scorre le righe (da 0 a 1, quindi i < 2); quello interno scorre le colonne (da 0 a 2, quindi j < 3).',
+      'Per accedere all’elemento alla riga i e colonna j si scrive mat[i][j].',
+      'Completa con 2, 3, i e j.',
+    ],
+    solutionCode: `#include <stdio.h>
+
+int main(void) {
+    int mat[2][3] = {
+        {1, 2, 3},
+        {4, 5, 6}
+    };
+    for (int i = 0; i < 2; i++) {
+        for (int j = 0; j < 3; j++) {
+            printf("%d ", mat[i][j]);
+        }
+        printf("\\n");
+    }
+    return 0;
+}`,
+    whyItWorks: {
+      stepByStep: [
+        'int mat[2][3] crea una tabella di 2 righe per 3 colonne (6 interi contigui per riga).',
+        'Il ciclo esterno fissa la riga i; quello interno stampa tutti gli elementi mat[i][0..2].',
+        'printf("\\n") va a capo alla fine di ogni riga.',
+      ],
+      keyStatements: [
+        { code: 'mat[i][j]', meaning: 'Primo indice = riga, secondo indice = colonna.' },
+      ],
+      commonMistakes: [
+        'Scambiare righe e colonne scrivendo mat[j][i] con i limiti 2 e 3 (causa accesso fuori dai limiti!).',
+      ],
+      alternativeExample: {
+        title: 'Inizializzazione a zero di una matrice',
+        code: `int m[3][3] = {0};`,
+        note: 'Azzera tutte le 9 celle della matrice.',
+      },
+    },
+    commonErrorsSummary: ['Invertire i due indici [i][j]'],
+  },
+  {
+    id: 'm2-e14',
+    moduleId: 'mod-2',
+    order: 14,
+    title: 'Somma di ogni riga di una matrice 3x3',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Intermedio',
+    xp: 35,
+    description:
+      'Leggi `9` interi da tastiera dentro una matrice `m[3][3]` (3 righe, 3 colonne). Calcola e stampa la somma di ciascuna riga su una riga separata (`Riga 0: <s>`, `Riga 1: <s>`, `Riga 2: <s>`).',
+    learningObjective:
+      'Azzerare un accumulatore per ogni riga all’interno di un doppio ciclo su matrice.',
+    starterCode: `#include <stdio.h>
+
+int main(void) {
+    int m[3][3];
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            scanf("%d", &m[i][j]);
+        }
+    }
+    // Calcola e stampa la somma di ogni riga
+    
+    return 0;
+}
+`,
+    sampleInput: '1 2 3 4 5 6 7 8 9',
+    expectedOutputSummary: 'Riga 0: 6\nRiga 1: 15\nRiga 2: 24',
+    testCases: [
+      { id: 'tc-1', label: 'Matrice 1..9', stdin: '1 2 3 4 5 6 7 8 9', expectedStdout: 'Riga 0: 6\nRiga 1: 15\nRiga 2: 24' },
+      { id: 'tc-2', label: 'Con zeri e negativi', stdin: '2 -2 5 0 10 -3 1 1 1', expectedStdout: 'Riga 0: 5\nRiga 1: 7\nRiga 2: 3' },
+    ],
+    hints: [
+      'Per ogni riga i (ciclo esterno) crea int s = 0; PRIMA del ciclo interno sulle colonne j.',
+      'Dentro al ciclo su j fai s += m[i][j];.',
+      'Subito dopo il ciclo su j (ancora dentro al ciclo su i) stampa printf("Riga %d: %d\\n", i, s);.',
+    ],
+    solutionCode: `#include <stdio.h>
+
+int main(void) {
+    int m[3][3];
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            scanf("%d", &m[i][j]);
+        }
+    }
+    for (int i = 0; i < 3; i++) {
+        int s = 0;
+        for (int j = 0; j < 3; j++) {
+            s += m[i][j];
+        }
+        printf("Riga %d: %d\\n", i, s);
+    }
+    return 0;
+}`,
+    whyItWorks: {
+      stepByStep: [
+        'Il primo doppio ciclo riempie la matrice da input per righe.',
+        'Nel secondo doppio ciclo, s viene azzerata all’inizio di ogni riga i, così somma solo gli elementi di quella riga.',
+      ],
+      keyStatements: [
+        { code: 'int s = 0; // dentro for i', meaning: 'Azzera il parziale ad ogni nuova riga.' },
+      ],
+      commonMistakes: [
+        'Dichiarare s = 0 fuori da entrambi i cicli, sommando anche le righe precedenti!',
+      ],
+      alternativeExample: {
+        title: 'Somma per colonna',
+        code: `for (int j = 0; j < 3; j++) { int s = 0; for (int i = 0; i < 3; i++) s += m[i][j]; }`,
+        note: 'Basta invertire l’ordine dei due cicli per sommare colonna per colonna.',
+      },
+    },
+    commonErrorsSummary: ['Dimenticare di azzerare s ad ogni riga'],
+  },
+  {
+    id: 'm2-e15',
+    moduleId: 'mod-2',
+    order: 15,
+    title: 'Diagonale principale di una matrice quadrata',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Intermedio',
+    xp: 35,
+    description:
+      'Leggi una matrice quadrata `3x3` di interi e calcola la somma degli elementi sulla **diagonale principale** (gli elementi con indice di riga uguale all’indice di colonna: `m[0][0] + m[1][1] + m[2][2]`). Stampa `Traccia: <somma>`.',
+    learningObjective:
+      'Riconoscere che la diagonale principale si visita con un solo ciclo for usando m[i][i].',
+    starterCode: `#include <stdio.h>
+
+int main(void) {
+    int m[3][3];
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            scanf("%d", &m[i][j]);
+        }
+    }
+    // Calcola la somma della diagonale principale
+    
+    return 0;
+}
+`,
+    sampleInput: '1 2 3 4 5 6 7 8 9',
+    expectedOutputSummary: 'Traccia: 15',
+    testCases: [
+      { id: 'tc-1', label: '1+5+9 = 15', stdin: '1 2 3 4 5 6 7 8 9', expectedStdout: 'Traccia: 15' },
+      { id: 'tc-2', label: 'Matrice identità', stdin: '1 0 0 0 1 0 0 0 1', expectedStdout: 'Traccia: 3' },
+    ],
+    hints: [
+      'Gli elementi della diagonale principale hanno riga == colonna.',
+      'Non serve nemmeno un doppio ciclo: basta for (int i = 0; i < 3; i++) somma += m[i][i];.',
+      'Stampa printf("Traccia: %d\\n", somma);.',
+    ],
+    solutionCode: `#include <stdio.h>
+
+int main(void) {
+    int m[3][3];
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            scanf("%d", &m[i][j]);
+        }
+    }
+    int somma = 0;
+    for (int i = 0; i < 3; i++) {
+        somma += m[i][i];
+    }
+    printf("Traccia: %d\\n", somma);
+    return 0;
+}`,
+    whyItWorks: {
+      stepByStep: [
+        'Sulla diagonale principale i == j, quindi gli elementi sono m[0][0], m[1][1], m[2][2].',
+        'Per la matrice 1..9: 1 + 5 + 9 = 15.',
+      ],
+      keyStatements: [
+        { code: 'm[i][i]', meaning: 'Accede all’elemento i-esimo sulla diagonale principale.' },
+      ],
+      commonMistakes: [
+        'Sommare anche m[i][2 - i] (che è la diagonale secondaria).',
+      ],
+      alternativeExample: {
+        title: 'Diagonale secondaria',
+        code: `sommaSec += m[i][N - 1 - i];`,
+        note: 'Su una matrice N×N la diagonale opposta ha colonna N - 1 - i.',
+      },
+    },
+    commonErrorsSummary: ['Confondere diagonale principale e secondaria'],
+  },
+  {
+    id: 'm2-e16',
+    moduleId: 'mod-2',
+    order: 16,
+    title: 'Passare una matrice a una funzione',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Avanzato',
+    xp: 40,
+    description:
+      'Scrivi la funzione `int sommaMatrice(int m[][3], int righe)` che somma tutti gli elementi di una matrice con `righe` righe e `3` colonne. Nel `main`, dichiara `int tabella[2][3] = {{2, 4, 6}, {1, 3, 5}};`, chiama `sommaMatrice(tabella, 2)` e stampa il risultato.',
+    learningObjective:
+      'Capire perché in C, passando una matrice 2D a una funzione, la seconda dimensione ([3]) deve sempre essere specificata.',
+    starterCode: `#include <stdio.h>
+
+// Scrivi qui int sommaMatrice(int m[][3], int righe)
+
+int main(void) {
+    int tabella[2][3] = {{2, 4, 6}, {1, 3, 5}};
+    // Chiama sommaMatrice(tabella, 2) e stampa il risultato
+    
+    return 0;
+}
+`,
+    expectedOutputSummary: '21',
+    testCases: [
+      { id: 'tc-1', label: 'Somma 2+4+6+1+3+5 = 21', stdin: '', expectedStdout: '21' },
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bint\s+sommaMatrice\s*\(/,
+        message: 'Devi definire la funzione int sommaMatrice(int m[][3], int righe).',
+      },
+    ],
+    hints: [
+      'Il compilatore deve sapere quante colonne ha ogni riga per calcolare dove inizia m[i][0]: ecco perché serve int m[][3].',
+      'Dentro sommaMatrice usa due cicli: i da 0 a righe-1 e j da 0 a 2, accumulando s += m[i][j].',
+      'Nel main passa il solo nome della matrice: printf("%d\\n", sommaMatrice(tabella, 2));.',
+    ],
+    solutionCode: `#include <stdio.h>
+
+int sommaMatrice(int m[][3], int righe) {
+    int s = 0;
+    for (int i = 0; i < righe; i++) {
+        for (int j = 0; j < 3; j++) {
+            s += m[i][j];
+        }
+    }
+    return s;
+}
+
+int main(void) {
+    int tabella[2][3] = {{2, 4, 6}, {1, 3, 5}};
+    printf("%d\\n", sommaMatrice(tabella, 2));
+    return 0;
+}`,
+    whyItWorks: {
+      stepByStep: [
+        'In memoria una matrice è salvata una riga dopo l’altra.',
+        'Specificando [][3], la funzione sa che la riga i inizia all’offset i * 3.',
+        '2+4+6+1+3+5 = 21.',
+      ],
+      keyStatements: [
+        { code: 'int m[][3]', meaning: 'Le righe possono restare vuote [], le colonne [3] sono obbligatorie in C.' },
+      ],
+      commonMistakes: [
+        'Scrivere int m[][] lasciando vuote entrambe le parentesi quadre (non compila in C!).',
+      ],
+      alternativeExample: {
+        title: 'Costante per le colonne',
+        code: `#define COLS 3\nint sommaMatrice(int m[][COLS], int righe)`,
+        note: 'Usare #define COLS evita numeri magici sparsi nel codice.',
+      },
+    },
+    commonErrorsSummary: ['Lasciare vuote entrambe le dimensioni int m[][]'],
+  },
 ];
+

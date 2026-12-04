@@ -7,7 +7,7 @@ import {
   TestCaseResult,
 } from '../types/curriculum';
 import { executeInBrowserSandbox } from './cInterpreter';
-import { executeWithRemoteGcc } from './gccAdapter';
+import { executeWithRemoteGcc, translateGccDiagnostics } from './gccAdapter';
 
 export function normalizeOutput(raw: string): string {
   return raw
@@ -36,13 +36,122 @@ export function compareOutputs(
         return diff <= numericTolerance;
       });
       if (allClose) {
-        // Also ensure non-numeric tokens roughly match when replacing numbers
         const stripNums = (s: string) => s.replace(/-?\d+(?:\.\d+)?/g, '#').replace(/\s+/g, ' ');
         if (stripNums(actual) === stripNums(expected)) return true;
       }
     }
   }
   return false;
+}
+
+export function stripCComments(source: string): string {
+  let out = '';
+  let i = 0;
+  let inStr = false;
+  let inChr = false;
+  let inBlock = false;
+
+  while (i < source.length) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (inBlock) {
+      if (ch === '*' && next === '/') {
+        inBlock = false;
+        i += 2;
+      } else {
+        if (ch === '\n') out += '\n';
+        i++;
+      }
+      continue;
+    }
+    if (!inStr && !inChr && ch === '/' && next === '*') {
+      inBlock = true;
+      i += 2;
+      continue;
+    }
+    if (!inStr && !inChr && ch === '/' && next === '/') {
+      while (i < source.length && source[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '"' && source[i - 1] !== '\\' && !inChr) {
+      inStr = !inStr;
+    } else if (ch === "'" && source[i - 1] !== '\\' && !inStr) {
+      inChr = !inChr;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function stripPythonCommentsAndCheckSyntax(source: string): {
+  stripped: string;
+  syntaxError?: string;
+} {
+  let out = '';
+  let i = 0;
+  let inSingle = false;
+  let inDouble = false;
+  const stack: string[] = [];
+
+  while (i < source.length) {
+    const ch = source[i];
+    if (inSingle) {
+      if (ch === '\\' && i + 1 < source.length) {
+        out += ch + source[i + 1];
+        i += 2;
+        continue;
+      }
+      if (ch === "'") inSingle = false;
+      else if (ch === '\n') {
+        return { stripped: out, syntaxError: 'Stringa con apice singolo non chiusa prima di andare a capo.' };
+      }
+      out += ch;
+      i++;
+      continue;
+    }
+    if (inDouble) {
+      if (ch === '\\' && i + 1 < source.length) {
+        out += ch + source[i + 1];
+        i += 2;
+        continue;
+      }
+      if (ch === '"') inDouble = false;
+      else if (ch === '\n') {
+        return { stripped: out, syntaxError: 'Stringa con virgolette doppie non chiusa prima di andare a capo.' };
+      }
+      out += ch;
+      i++;
+      continue;
+    }
+
+    if (ch === '#') {
+      while (i < source.length && source[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+    } else if (ch === '"') {
+      inDouble = true;
+    } else if (ch === '(' || ch === '[' || ch === '{') {
+      stack.push(ch);
+    } else if (ch === ')' || ch === ']' || ch === '}') {
+      const expected = ch === ')' ? '(' : ch === ']' ? '[' : '{';
+      if (stack.pop() !== expected) {
+        return { stripped: out, syntaxError: `Parentesi '${ch}' chiusa senza apertura corrispondente.` };
+      }
+    }
+    out += ch;
+    i++;
+  }
+
+  if (inSingle || inDouble) {
+    return { stripped: out, syntaxError: 'C’è una stringa aperta e mai chiusa nello script Python.' };
+  }
+  if (stack.length > 0) {
+    return { stripped: out, syntaxError: `C’è una parentesi '${stack[stack.length - 1]}' aperta e mai chiusa.` };
+  }
+  return { stripped: out };
 }
 
 function classifyError(
@@ -67,6 +176,7 @@ export interface SubmissionPayload {
   memoryAnswers?: number[];
   reorderedBlocks?: string[];
   geanyPastedOutput?: string;
+  geanyPastedFileContent?: string;
 }
 
 export async function evaluateExercise(
@@ -167,9 +277,18 @@ export async function evaluateExercise(
     };
   }
 
-  // 5. Python exercises (Modulo 6): token & structural check + optional simulation preview
+  // 5. Python exercises (Modulo 6): comment-stripped token & syntax verification
   if (exercise.language === 'python') {
     const code = payload.code ?? '';
+    if (!code.trim()) {
+      return {
+        passed: false,
+        engineUsed: 'static-check',
+        engineLabel: 'Verifica sintassi Python',
+        summary: 'L’editor è vuoto. Scrivi o completa lo script Python prima di verificarlo.',
+        errorCategory: 'Sintassi incompleta',
+      };
+    }
     if (code.includes('___')) {
       return {
         passed: false,
@@ -179,21 +298,46 @@ export async function evaluateExercise(
         errorCategory: 'Sintassi incompleta',
       };
     }
+    const { stripped, syntaxError } = stripPythonCommentsAndCheckSyntax(code);
+    if (syntaxError) {
+      return {
+        passed: false,
+        engineUsed: 'static-check',
+        engineLabel: 'Verifica sintassi Python',
+        summary: syntaxError,
+        errorCategory: 'Errore di compilazione',
+      };
+    }
+
     const expectedTokens = exercise.pythonExpectedTokens ?? [];
-    const compactCode = code.replace(/\s+/g, '');
-    const missing = expectedTokens.filter(
-      (tok) => !compactCode.includes(tok.replace(/\s+/g, ''))
-    );
-    const passed = missing.length === 0;
+    const normalizePy = (s: string) =>
+      s.replace(/'/g, '"').replace(/\s+/g, '').replace(/numpy\./g, 'np.');
+    const compactCode = normalizePy(stripped);
+    const missing = expectedTokens.filter((tok) => !compactCode.includes(normalizePy(tok)));
+
+    let reqFailure: string | undefined;
+    if (exercise.requiredCodePatterns) {
+      for (const req of exercise.requiredCodePatterns) {
+        if (!req.pattern.test(stripped)) {
+          reqFailure = req.message;
+          break;
+        }
+      }
+    }
+
+    const passed = missing.length === 0 && !reqFailure;
     return {
       passed,
       engineUsed: 'static-check',
       engineLabel: 'Verifica codice Python (Controllo strutturale)',
       summary: passed
         ? 'Script Python valido! Tutti i comandi NumPy/Matplotlib richiesti sono al posto giusto.'
-        : 'Mancano ancora alcuni elementi richiesti nello script Python (es. funzione di lettura o etichetta asse).',
+        : reqFailure ??
+          'Mancano ancora alcuni elementi richiesti nello script Python (es. funzione di lettura, salvataggio o etichetta asse).',
       errorCategory: passed ? undefined : 'Output non corrispondente',
       feedbackDetail: passed
+        ? undefined
+        : reqFailure
         ? undefined
         : `Verifica di aver incluso correttamente: ${missing.slice(0, 2).join(', ')}`,
     };
@@ -221,7 +365,22 @@ export async function evaluateExercise(
     };
   }
 
-  // Geany Local Mode: compare pasted output from Geany against test case 0
+  const strippedC = stripCComments(code);
+  if (exercise.requiredCodePatterns) {
+    for (const req of exercise.requiredCodePatterns) {
+      if (!req.pattern.test(strippedC)) {
+        return {
+          passed: false,
+          engineUsed: 'static-check',
+          engineLabel: 'Verifica requisiti didattici',
+          summary: req.message,
+          errorCategory: 'Risposta non corretta',
+        };
+      }
+    }
+  }
+
+  // Geany Local Mode: compare pasted output from Geany against test case 0 (+ virtual file if any)
   if (mode === 'geany-local') {
     const pasted = payload.geanyPastedOutput ?? '';
     const tc = exercise.testCases?.[0];
@@ -242,7 +401,29 @@ export async function evaluateExercise(
         errorCategory: 'Sintassi incompleta',
       };
     }
-    const passed = compareOutputs(pasted, tc.expectedStdout, tc.numericTolerance);
+    let passed = compareOutputs(pasted, tc.expectedStdout, tc.numericTolerance);
+    if (passed && tc.expectedVirtualFile) {
+      const fileContent = payload.geanyPastedFileContent ?? '';
+      if (!fileContent.trim()) {
+        return {
+          passed: false,
+          engineUsed: 'geany-local',
+          engineLabel: 'Verifica output da Geany',
+          summary: `Incolla anche il contenuto del file "${tc.expectedVirtualFile.filename}" generato dal tuo programma in locale.`,
+          errorCategory: 'Sintassi incompleta',
+        };
+      }
+      passed = compareOutputs(fileContent, tc.expectedVirtualFile.content, tc.numericTolerance);
+      if (!passed) {
+        return {
+          passed: false,
+          engineUsed: 'geany-local',
+          engineLabel: 'Verifica file da Geany',
+          summary: `L’output su schermo torna, ma il contenuto del file "${tc.expectedVirtualFile.filename}" non corrisponde a quello atteso.`,
+          errorCategory: 'Output non corrispondente',
+        };
+      }
+    }
     return {
       passed,
       engineUsed: 'geany-local',
@@ -273,7 +454,6 @@ export async function evaluateExercise(
     },
   ];
 
-  // Decide if exercise relies on virtual input/output files (Modulo 5 FILE*)
   const usesVirtualFiles = testCases.some(
     (t) => Boolean(t.virtualInputFiles) || Boolean(t.expectedVirtualFile)
   );
@@ -283,18 +463,19 @@ export async function evaluateExercise(
     const firstProbe = await executeWithRemoteGcc(code, testCases[0].stdin);
     if (firstProbe.available) {
       if (!firstProbe.compiled) {
+        const compilerOut = firstProbe.compilerOutput || firstProbe.stderr;
         return {
           passed: false,
           engineUsed: 'gcc-online',
           engineLabel: 'GCC Online (Compiler Explorer)',
           summary: 'Il codice non compila con GCC. Controlla gli errori segnalati qui sotto.',
           errorCategory: 'Errore di compilazione',
-          compilerOutput: firstProbe.compilerOutput || firstProbe.stderr,
+          compilerOutput: compilerOut,
+          feedbackDetail: translateGccDiagnostics(compilerOut),
         };
       }
 
       const results: TestCaseResult[] = [];
-      // Run remaining test cases
       for (let i = 0; i < testCases.length; i++) {
         const tc = testCases[i];
         const exec = i === 0 ? firstProbe : await executeWithRemoteGcc(code, tc.stdin);
@@ -344,11 +525,10 @@ export async function evaluateExercise(
         engineLabel: 'GCC Online (non raggiungibile)',
         summary:
           firstProbe.errorMessage ??
-          'Il servizio GCC remoto non risponde. Puoi passare a "Sandbox Locale" o verificare con Geany.',
+          'Il servizio GCC remoto non risponde. Puoi passare a "Sandbox Browser" o verificare con Geany.',
         errorCategory: 'Servizio non raggiungibile',
       };
     }
-    // If mode === 'auto' and GCC remote is unreachable, fall through transparently to browser-sandbox!
   }
 
   // Browser Sandbox execution
@@ -393,8 +573,9 @@ export async function evaluateExercise(
     });
   }
 
-  const allPassed = results.every((r) => r.passed) && !firstErrorType;
   const uniqueWarnings = Array.from(new Set(allWarnings));
+  const hasMemoryWarnings = uniqueWarnings.length > 0;
+  const allPassed = results.every((r) => r.passed) && !firstErrorType && !hasMemoryWarnings;
 
   return {
     passed: allPassed,
@@ -412,8 +593,14 @@ export async function evaluateExercise(
       ? 'Esecuzione interrotta: possibile ciclo infinito.'
       : firstErrorType === 'memory'
       ? 'Problema nell’uso di puntatori, memoria dinamica o file.'
+      : hasMemoryWarnings
+      ? 'Il risultato è giusto, ma il programma non ha liberato la memoria con free() o chiuso il file con fclose().'
       : 'Alcuni test case non producono ancora l’output o il file atteso.',
-    errorCategory: allPassed ? undefined : classifyError(firstErrorType),
+    errorCategory: allPassed
+      ? undefined
+      : hasMemoryWarnings && !firstErrorType
+      ? 'Errore di memoria'
+      : classifyError(firstErrorType),
     compilerOutput: firstStderr || undefined,
     testResults: results,
     virtualFilesCreated: lastVirtualFiles,
@@ -421,3 +608,4 @@ export async function evaluateExercise(
       uniqueWarnings.length > 0 ? uniqueWarnings.join(' ') : undefined,
   };
 }
+

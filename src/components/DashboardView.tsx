@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Flame, Play, Sparkles, Trophy } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ClipboardCheck, Flame, Play, Sparkles, Trophy } from 'lucide-react';
 import { getExercisesByModule } from '../data/exercises';
 import { Exercise, ModuleDefinition, ProgressState } from '../types/curriculum';
 import { getLevelInfo } from '../utils/storage';
@@ -10,6 +10,7 @@ interface DashboardViewProps {
   recommendedExercise: Exercise | null;
   onOpenModule: (moduleId: string) => void;
   onOpenExercise: (exerciseId: string) => void;
+  onOpenExamSim: () => void;
 }
 
 export function DashboardView({
@@ -19,6 +20,7 @@ export function DashboardView({
   recommendedExercise,
   onOpenModule,
   onOpenExercise,
+  onOpenExamSim,
 }: DashboardViewProps) {
   const completedSet = new Set(progress.completedIds);
   const totalCount = allExercises.length;
@@ -166,6 +168,29 @@ export function DashboardView({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Exam Simulation Callout */}
+      <section className="rounded-xl border border-[#232E42] bg-[#111927] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <ClipboardCheck className="h-5 w-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+          <div className="space-y-0.5">
+            <div className="font-display text-sm sm:text-base font-semibold text-slate-100">
+              Simulazione Secondo Parziale (90 min · 5 esercizi misti)
+            </div>
+            <p className="text-xs text-slate-400">
+              Metti alla prova la tua preparazione reale senza suggerimenti su matrici, puntatori, malloc/free, file e deviazione standard.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenExamSim}
+          className="inline-flex items-center justify-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <span>Avvia simulazione esame</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
       </section>
 
       {/* Modules Grid */}

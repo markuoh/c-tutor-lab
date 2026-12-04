@@ -1,17 +1,19 @@
 import { Trophy, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DashboardView } from './components/DashboardView';
+import { ExamSimulationView } from './components/ExamSimulationView';
 import { ExerciseWorkspace } from './components/ExerciseWorkspace';
 import { GeanyGuideView } from './components/GeanyGuideView';
 import { ModuleView } from './components/ModuleView';
 import { ProgressView } from './components/ProgressView';
 import { AppRoute, TopBar } from './components/TopBar';
-import { ALL_EXERCISES, getExerciseById } from './data/exercises';
+import { ALL_EXERCISES, getExerciseById, getExercisesByModule } from './data/exercises';
 import { MODULES } from './data/modules';
-import { ExecutionMode, Exercise, ProgressState } from './types/curriculum';
+import { ErrorCategory, ExecutionMode, Exercise, ProgressState } from './types/curriculum';
 import {
   BADGE_DEFINITIONS,
   getNextRecommendedExercise,
+  isExerciseUnlockedInModule,
   loadProgress,
   recordExerciseCompletion,
   recordFailedAttempt,
@@ -42,10 +44,28 @@ export default function App() {
         const exId = h.slice('exercise/'.length);
         const ex = getExerciseById(exId);
         if (ex) {
-          setSelectedModuleId(ex.moduleId);
-          setSelectedExerciseId(ex.id);
-          setRoute('exercise');
+          const modExs = getExercisesByModule(ex.moduleId);
+          const currentSaved = loadProgress();
+          const unlocked = isExerciseUnlockedInModule(ex, modExs, currentSaved.completedIds);
+          if (unlocked) {
+            setSelectedModuleId(ex.moduleId);
+            setSelectedExerciseId(ex.id);
+            setRoute('exercise');
+          } else {
+            const firstUnlocked =
+              modExs.find((mEx) =>
+                isExerciseUnlockedInModule(mEx, modExs, currentSaved.completedIds) &&
+                !currentSaved.completedIds.includes(mEx.id)
+              ) ?? modExs[0];
+            if (firstUnlocked) {
+              setSelectedModuleId(firstUnlocked.moduleId);
+              setSelectedExerciseId(firstUnlocked.id);
+              setRoute('exercise');
+            }
+          }
         }
+      } else if (h === 'exam') {
+        setRoute('exam-sim');
       } else if (h === 'progress') {
         setRoute('progress');
       } else if (h === 'geany') {
@@ -67,6 +87,8 @@ export default function App() {
       window.location.hash = `module/${selectedModuleId}`;
     } else if (nextRoute === 'exercise') {
       window.location.hash = `exercise/${selectedExerciseId}`;
+    } else if (nextRoute === 'exam-sim') {
+      window.location.hash = 'exam';
     } else if (nextRoute === 'progress') {
       window.location.hash = 'progress';
     } else if (nextRoute === 'geany-guide') {
@@ -161,8 +183,12 @@ export default function App() {
     });
   };
 
-  const handleExerciseFailure = (exerciseId: string) => {
-    setProgress((prev) => recordFailedAttempt(prev, exerciseId));
+  const handleExerciseFailure = (
+    exerciseId: string,
+    errorCategory?: ErrorCategory,
+    summary?: string
+  ) => {
+    setProgress((prev) => recordFailedAttempt(prev, exerciseId, errorCategory, summary));
   };
 
   const handleImportProgress = (restored: ProgressState) => {
@@ -229,6 +255,7 @@ export default function App() {
             recommendedExercise={recommendedExercise}
             onOpenModule={openModule}
             onOpenExercise={openExercise}
+            onOpenExamSim={() => navigateTo('exam-sim', 'exam')}
           />
         )}
 
@@ -255,6 +282,13 @@ export default function App() {
             onFailure={handleExerciseFailure}
             onBackToModule={openModule}
             onOpenExercise={openExercise}
+          />
+        )}
+
+        {route === 'exam-sim' && (
+          <ExamSimulationView
+            preferredMode={progress.preferredExecutionMode}
+            onOpenModule={openModule}
           />
         )}
 

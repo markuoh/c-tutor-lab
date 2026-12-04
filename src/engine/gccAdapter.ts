@@ -196,3 +196,36 @@ function parseGodboltResponse(data: GodboltExecResponse): RemoteCompileResult {
     exitCode: data.code ?? buildCode,
   };
 }
+
+export function translateGccDiagnostics(compilerOutput: string): string | undefined {
+  if (!compilerOutput.trim()) return undefined;
+  const hints: string[] = [];
+
+  if (/expected ';' before/i.test(compilerOutput)) {
+    hints.push('Controlla la riga indicata o quella subito precedente: quasi certamente manca un punto e virgola `;`.');
+  }
+  if (/expected declaration or statement at end of input|expected '}'/i.test(compilerOutput)) {
+    hints.push('Sembra mancare una parentesi graffa chiusa `}` da qualche parte nel blocco o nella funzione.');
+  }
+  if (/undeclared \(first use in this function\)/i.test(compilerOutput)) {
+    hints.push('Stai usando una variabile che non è stata dichiarata in questo blocco, oppure hai scritto male il nome.');
+  }
+  if (/format '%[a-z]+' expects argument of type '[^']+\*', but argument/i.test(compilerOutput)) {
+    hints.push('In scanf serve l’indirizzo della variabile (hai dimenticato `&` davanti al nome o stai usando il tipo sbagliato, es. `%lf` per `double`?).');
+  }
+  if (/lvalue required as left operand/i.test(compilerOutput)) {
+    hints.push('Stai provando ad assegnare un valore a qualcosa che non è una cella modificabile (es. `a + b = 5` o `arr = ...`).');
+  }
+  if (/implicit declaration of function/i.test(compilerOutput)) {
+    hints.push('Stai chiamando una funzione non ancora dichiarata sopra `main()` oppure manca un `#include` (`<stdlib.h>` o `<math.h>`).');
+  }
+  if (/conflicting types for/i.test(compilerOutput)) {
+    hints.push('Il prototipo o il tipo restituito della funzione non coincide con la sua definizione.');
+  }
+  if (/warning:.*control reaches end of non-void function/i.test(compilerOutput)) {
+    hints.push('Una funzione non `void` potrebbe terminare senza eseguire `return valore;`.');
+  }
+
+  return hints.length > 0 ? hints.slice(0, 2).join(' ') : undefined;
+}
+

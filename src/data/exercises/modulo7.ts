@@ -621,4 +621,225 @@ int main(void) {
     },
     commonErrorsSummary: ['Mancato controllo limiti su bin'],
   },
+  {
+    id: 'm7-e9',
+    moduleId: 'mod-7',
+    order: 9,
+    title: 'Simulazione completa della Macchina di Galton con rand() e calloc',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Avanzato',
+    xp: 45,
+    description:
+      'Simula davvero `N` palline che cadono su `P` file di chiodi (`N` e `P` letti da input).\n1. Inizializza `srand(7);` una sola volta.\n2. Alloca dinamicamente con `calloc` un array `celle` di `P + 1` interi (indici `0 .. P`).\n3. Per ciascuna delle `N` palline, fai `P` scelte casuali con `rand() % 2`: se esce `1` incrementa `bin++`, poi incrementa `celle[bin]++`.\n4. Verifica che la somma di tutti gli elementi di `celle` sia uguale a `N`, libera la memoria con `free(celle)` e stampa `Palline simulate: <somma>`!',
+    learningObjective:
+      'Integrare numeri casuali rand(), allocazione dinamica con calloc e istogramma in una simulazione reale.',
+    starterCode: `#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int N, P;
+    scanf("%d %d", &N, &P);
+    srand(7);
+    // Alloca celle di P+1 int con calloc, simula N palline su P file, verifica somma, libera e stampa
+    
+    return 0;
+}
+`,
+    sampleInput: '500 6',
+    expectedOutputSummary: 'Palline simulate: 500',
+    testCases: [
+      { id: 'tc-1', label: '500 palline, 6 chiodi', stdin: '500 6', expectedStdout: 'Palline simulate: 500' },
+      { id: 'tc-2', label: '100 palline, 4 chiodi', stdin: '100 4', expectedStdout: 'Palline simulate: 100' },
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /\brand\s*\(/,
+        message: 'Devi simulare davvero i rimbalzi usando rand() % 2 dentro il doppio ciclo.',
+      },
+      {
+        pattern: /\bcalloc\s*\(/,
+        message: 'Alloca l’array celle di dimensione P + 1 usando calloc.',
+      },
+      {
+        pattern: /\bfree\s*\(/,
+        message: 'Ricordati di liberare celle con free(celle);.',
+      },
+    ],
+    hints: [
+      'Le celle possibili con P file di chiodi sono P + 1 (da 0 a P): int *celle = (int *)calloc(P + 1, sizeof(int));.',
+      'Ciclo esterno su k da 0 a N-1 (resetta bin = 0 ogni volta!); ciclo interno su i da 0 a P-1: if (rand() % 2 == 1) bin++;.',
+      'Somma poi celle[0..P] in un intero tot, chiama free(celle); e stampa printf("Palline simulate: %d\\n", tot);.',
+    ],
+    solutionCode: `#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int N, P;
+    scanf("%d %d", &N, &P);
+    srand(7);
+    int *celle = (int *)calloc(P + 1, sizeof(int));
+    if (celle == NULL) return 1;
+
+    for (int k = 0; k < N; k++) {
+        int bin = 0;
+        for (int i = 0; i < P; i++) {
+            if (rand() % 2 == 1) {
+                bin++;
+            }
+        }
+        celle[bin]++;
+    }
+
+    int tot = 0;
+    for (int i = 0; i <= P; i++) {
+        tot += celle[i];
+    }
+    free(celle);
+    printf("Palline simulate: %d\\n", tot);
+    return 0;
+}`,
+    whyItWorks: {
+      stepByStep: [
+        'calloc(P + 1, sizeof(int)) prepara P + 1 contatori già a 0.',
+        'Ogni pallina parte con bin = 0 e compie P rimbalzi indipendenti (rand() % 2).',
+        'La somma di tutte le celle deve sempre conservare il numero totale N di palline simulate.',
+      ],
+      keyStatements: [
+        { code: 'calloc(P + 1, sizeof(int))', meaning: 'Con P file i possibili valori di bin vanno da 0 a P inclusi (P + 1 celle!).' },
+      ],
+      commonMistakes: [
+        'Allocare solo P elementi invece di P + 1 (uscirebbe dall’array se una pallina andasse sempre a destra!).',
+        'Dimenticare di azzerare bin = 0 all’inizio di ogni pallina.',
+      ],
+      alternativeExample: {
+        title: 'Salvare la distribuzione su galton.dat',
+        code: `for (int i = 0; i <= P; i++) fprintf(fp, "%d %d\\n", i, celle[i]);`,
+        note: 'Con 2 righe di fprintf esporti l’intera campana binomiale per Python.',
+      },
+    },
+    commonErrorsSummary: ['Allocare P celle invece di P + 1', 'Dimenticare bin = 0 per ogni pallina'],
+  },
+  {
+    id: 'm7-e10',
+    moduleId: 'mod-7',
+    order: 10,
+    title: 'Simulazione gaussiana completa con media, std dev e file .dat',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Avanzato',
+    xp: 50,
+    description:
+      'Scrivi un programma che simula `N = 200` misure gaussiane attorno a `mu = 10.0` con deviazione standard attesa `sigma = 2.0`:\n1. Scrivi una funzione `double randGauss(void)` (somma di `12` numeri uniformi `(double)rand() / RAND_MAX`, meno `6.0`).\n2. Nel `main` usa `srand(42);`, alloca `double *v = (double *)malloc(N * sizeof(double));`, genera `v[i] = 10.0 + 2.0 * randGauss();`.\n3. Calcola la media campionaria `media` e la deviazione standard campionaria `std` (su `N - 1`).\n4. Salva i 200 valori in `gauss.dat` con `FILE*` e `fclose`, libera `v`, e stampa `1` se `media` è in `[9.0, 11.0]` e `std` in `[1.5, 2.5]`: `Simulazione valida: 1`.',
+    learningObjective:
+      'Collegare tutte e 6 le fasi di una simulazione numerica in C: generazione gaussiana, array dinamico, statistiche, salvataggio su file e free.',
+    starterCode: `#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+// Scrivi double randGauss(void)
+
+int main(void) {
+    srand(42);
+    int N = 200;
+    // Alloca v, genera N misure gaussiane, calcola media e std, salva su gauss.dat, libera e verifica
+    
+    return 0;
+}
+`,
+    expectedOutputSummary: 'Simulazione valida: 1',
+    testCases: [
+      { id: 'tc-1', label: 'Verifica statistica su 200 campioni', stdin: '', expectedStdout: 'Simulazione valida: 1' },
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bdouble\s+randGauss\s*\(/,
+        message: 'Definisci e usa la funzione double randGauss(void).',
+      },
+      {
+        pattern: /\bfopen\s*\(/,
+        message: 'Salva i campioni generati nel file "gauss.dat" usando fopen/fprintf/fclose.',
+      },
+      {
+        pattern: /\bfclose\s*\(/,
+        message: 'Chiudi il file con fclose.',
+      },
+      {
+        pattern: /\bfree\s*\(/,
+        message: 'Libera la memoria dinamica con free(v);.',
+      },
+    ],
+    hints: [
+      'In randGauss(void): for (int i = 0; i < 12; i++) s += (double)rand() / RAND_MAX; return s - 6.0;.',
+      'Calcola prima media = somma / N, poi sq += (v[i] - media) * (v[i] - media) e std = sqrt(sq / (N - 1)).',
+      'Scrivi su FILE *fp = fopen("gauss.dat", "w"), chiudi con fclose(fp), chiama free(v) e verifica le soglie.',
+    ],
+    solutionCode: `#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+double randGauss(void) {
+    double s = 0.0;
+    for (int i = 0; i < 12; i++) {
+        s += (double)rand() / RAND_MAX;
+    }
+    return s - 6.0;
+}
+
+int main(void) {
+    srand(42);
+    int N = 200;
+    double *v = (double *)malloc(N * sizeof(double));
+    if (v == NULL) return 1;
+
+    double somma = 0.0;
+    for (int i = 0; i < N; i++) {
+        v[i] = 10.0 + 2.0 * randGauss();
+        somma += v[i];
+    }
+    double media = somma / N;
+
+    double sq = 0.0;
+    for (int i = 0; i < N; i++) {
+        double d = v[i] - media;
+        sq += d * d;
+    }
+    double std = sqrt(sq / (N - 1));
+
+    FILE *fp = fopen("gauss.dat", "w");
+    if (fp == NULL) {
+        free(v);
+        return 1;
+    }
+    for (int i = 0; i < N; i++) {
+        fprintf(fp, "%.4f\\n", v[i]);
+    }
+    fclose(fp);
+    free(v);
+
+    int ok = (media >= 9.0 && media <= 11.0 && std >= 1.5 && std <= 2.5);
+    printf("Simulazione valida: %d\\n", ok);
+    return 0;
+}`,
+    whyItWorks: {
+      stepByStep: [
+        'randGauss() usa il Teorema del Limite Centrale con 12 uniformi.',
+        '200 campioni bastano affinché la media campionaria stia vicina a 10.0 e la deviazione standard vicina a 2.0.',
+        'Il file gauss.dat conserva i dati pronti per plt.hist() in Python.',
+      ],
+      keyStatements: [
+        { code: 'sqrt(sq / (N - 1))', meaning: 'Deviazione standard campionaria corretta.' },
+      ],
+      commonMistakes: [
+        'Dimenticare (double) davanti a rand().',
+        'Dimenticare fclose(fp) o free(v) in caso di uscita anticipata.',
+      ],
+      alternativeExample: {
+        title: 'Plot successivo in Python',
+        code: `x = np.loadtxt("gauss.dat")\nplt.hist(x, bins=20, density=True)`,
+        note: 'Esattamente il collegamento visto nel Modulo 6!',
+      },
+    },
+    commonErrorsSummary: ['Dimenticare (double)rand()', 'Dimenticare fclose o free'],
+  },
 ];

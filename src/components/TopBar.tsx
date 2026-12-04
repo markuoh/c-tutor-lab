@@ -1,7 +1,13 @@
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 
-export type AppRoute = 'dashboard' | 'module' | 'exercise' | 'progress' | 'geany-guide';
+export type AppRoute =
+  | 'dashboard'
+  | 'module'
+  | 'exercise'
+  | 'exam-sim'
+  | 'progress'
+  | 'geany-guide';
 
 interface TopBarProps {
   currentRoute: AppRoute;
@@ -21,6 +27,7 @@ export function TopBar({
   const navItems: Array<{ id: AppRoute; label: string }> = [
     { id: 'dashboard', label: 'Panoramica' },
     { id: 'module', label: 'Moduli' },
+    { id: 'exam-sim', label: 'Esame' },
     { id: 'progress', label: 'Progressi' },
     { id: 'geany-guide', label: 'Guida Geany' },
   ];

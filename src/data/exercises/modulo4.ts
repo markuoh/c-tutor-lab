@@ -318,6 +318,16 @@ int main(void) {
     testCases: [
       { id: 'tc-1', label: 'Ultimo elemento 5.5', stdin: '1.0 2.0 3.0 4.0 5.5', expectedStdout: '5.5' },
     ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bsizeof\b/,
+        message: 'Ricordati di usare sizeof(double) (o sizeof(*v)) dentro malloc.',
+      },
+      {
+        pattern: /\bfree\s*\(/,
+        message: 'Ricordati di liberare la memoria allocata chiamando free(v);.',
+      },
+    ],
     hints: [
       'La quantità di byte per 5 double è 5 * sizeof(double).',
       'Puoi usare v[i] esattamente come per un array statico!',
@@ -532,6 +542,16 @@ int main(void) {
     expectedOutputSummary: '100',
     testCases: [
       { id: 'tc-1', label: 'Somma 10+20+30+40', stdin: '', expectedStdout: '100' },
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bsizeof\b/,
+        message: 'Correggi la chiamata a malloc usando sizeof(int): malloc(N * sizeof(int)).',
+      },
+      {
+        pattern: /\bfree\s*\(/,
+        message: 'Manca la chiamata a free(v); prima del return finale.',
+      },
     ],
     hints: [
       'malloc(N) alloca soltanto 4 BYTE, sufficienti per 1 solo int, non per 4 int!',
@@ -805,6 +825,11 @@ int main(void) {
       { id: 'tc-1', label: 'Sequenza 1..5', stdin: '5', expectedStdout: '1 2 3 4 5' },
       { id: 'tc-2', label: 'Sequenza 1..3', stdin: '3', expectedStdout: '1 2 3' },
     ],
+    requiredCodePatterns: [
+      { pattern: /\bcreaSequenza\s*\(/, message: 'Definisci e chiama la funzione int* creaSequenza(int n) richiesta dalla consegna.' },
+      { pattern: /\bmalloc\s*\(/, message: 'Usa malloc(...) dentro creaSequenza per allocare l’array nello Heap.' },
+      { pattern: /\bfree\s*\(/, message: 'Libera la memoria nel main con free(...) prima del return.' },
+    ],
     hints: [
       'Dentro creaSequenza(int n): int *v = (int *)malloc(n * sizeof(int));.',
       'Riempi con v[i] = i + 1; per i da 0 a n-1, poi return v;.',
@@ -854,4 +879,92 @@ int main(void) {
     },
     commonErrorsSummary: ['Fare free dentro la funzione prima del return'],
   },
+  {
+    id: 'm4-e13',
+    moduleId: 'mod-4',
+    order: 13,
+    title: 'Frequenze con calloc, controllo NULL e free',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Intermedio',
+    xp: 35,
+    description:
+      'Leggi da stdin un intero `K` (numero di classi `0..K-1`) e poi un intero `N`, seguito da `N` voti compresi tra `0` e `K-1`. Alloca dinamicamente con `calloc` un array `freq` di `K` interi (tutti inizializzati a zero), controlla `freq == NULL`, conta le occorrenze di ciascun voto, stampa i `K` conteggi separati da spazio e infine libera la memoria con `free(freq)`.',
+    learningObjective:
+      'Usare calloc per azzerare automaticamente contatori/istogrammi dinamici, proteggere da NULL e rilasciare lo Heap.',
+    starterCode: `#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int k, n;
+    scanf("%d %d", &k, &n);
+    // Alloca freq con calloc, controlla NULL, leggi N voti e stampa le frequenze
+    
+    return 0;
+}
+`,
+    sampleInput: '4 6\n0 2 2 3 0 2',
+    expectedOutputSummary: '2 0 3 1',
+    testCases: [
+      { id: 'tc-1', label: '4 classi, 6 voti', stdin: '4 6\n0 2 2 3 0 2', expectedStdout: '2 0 3 1' },
+      { id: 'tc-2', label: '3 classi con zeri', stdin: '3 4\n1 1 2 1', expectedStdout: '0 3 1' },
+    ],
+    requiredCodePatterns: [
+      { pattern: /\bcalloc\s*\(/, message: 'Usa calloc(k, sizeof(int)) per ottenere contatori già azzerati.' },
+      { pattern: /\bNULL\b/, message: 'Verifica che il puntatore restituito da calloc non sia NULL (if (freq == NULL)).' },
+      { pattern: /\bfree\s*\(/, message: 'Libera la memoria con free(freq) al termine del programma.' },
+    ],
+    hints: [
+      'Alloca con int *freq = (int *)calloc(k, sizeof(int)); e controlla if (freq == NULL) return 1;.',
+      'Nel ciclo for (int i = 0; i < n; i++) leggi voto e fai if (voto >= 0 && voto < k) freq[voto]++;.',
+      'Stampa i valori freq[0..k-1] con printf("%d ", freq[i]); e poi chiama free(freq);.',
+    ],
+    solutionCode: `#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int k, n;
+    scanf("%d %d", &k, &n);
+    int *freq = (int *)calloc(k, sizeof(int));
+    if (freq == NULL) return 1;
+
+    for (int i = 0; i < n; i++) {
+        int voto;
+        scanf("%d", &voto);
+        if (voto >= 0 && voto < k) {
+            freq[voto]++;
+        }
+    }
+
+    for (int i = 0; i < k; i++) {
+        printf("%d ", freq[i]);
+    }
+    printf("\\n");
+    free(freq);
+    return 0;
+}
+`,
+    whyItWorks: {
+      stepByStep: [
+        'calloc(k, sizeof(int)) alloca K * sizeof(int) byte nello Heap e li azzera tutti a 0.',
+        'Con malloc i contatori conterrebbero spazzatura; con calloc puoi fare subito freq[voto]++.',
+        'Il controllo freq == NULL evita scritture su indirizzo non valido in caso di allocazione fallita.',
+        'free(freq) restituisce la memoria al sistema prima di uscire.',
+      ],
+      keyStatements: [
+        { code: 'int *freq = (int *)calloc(k, sizeof(int));', meaning: 'Alloca e azzera k contatori interi in un solo colpo.' },
+      ],
+      commonMistakes: [
+        'Passare un solo argomento a calloc: calloc vuole DUE argomenti (numero elementi, dimensione singolo elemento).',
+        'Dimenticare free(freq) o il controllo su NULL.',
+      ],
+      alternativeExample: {
+        title: 'Equivalente con malloc + ciclo di azzeramento',
+        code: `int *freq = malloc(k * sizeof(int));\nif (freq == NULL) return 1;\nfor (int i = 0; i < k; i++) freq[i] = 0;`,
+        note: 'calloc è più compatta e chiara proprio per array di contatori e istogrammi.',
+      },
+    },
+    commonErrorsSummary: ['Usare malloc senza azzerare i contatori', 'Passare 1 solo argomento a calloc'],
+  },
 ];
+

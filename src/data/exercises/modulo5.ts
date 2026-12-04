@@ -777,6 +777,12 @@ int main(void) {
         expectedVirtualFile: { filename: 'dati.dat', content: '100\n200' },
       },
     ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bfclose\s*\(/,
+        message: 'Devi chiudere il file chiamando fclose(fp); prima del return finale.',
+      },
+    ],
     hints: [
       'Ogni file aperto con fopen() deve essere chiuso prima che il programma termini.',
       'Aggiungi fclose(fp); dopo le fprintf e prima della stampa finale/return 0;.',

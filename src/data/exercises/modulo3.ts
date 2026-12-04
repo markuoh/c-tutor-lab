@@ -323,6 +323,12 @@ int main(void) {
     testCases: [
       { id: 'tc-1', label: 'x diventa 20', stdin: '', expectedStdout: '20' },
     ],
+    requiredCodePatterns: [
+      {
+        pattern: /\*p\s*(=|\*=)/,
+        message: 'Devi modificare x indirettamente tramite *p (es. *p = *p * 2; o *p *= 2;), non scrivendo direttamente x = 20.',
+      },
+    ],
     hints: [
       'p punta già a x: per leggere o scrivere il valore dentro x devi dereferenziare con *p.',
       'Scrivere *p = ... modifica la cella puntata da p anziché l’indirizzo contenuto in p.',
@@ -674,6 +680,16 @@ int main(void) {
       { id: 'tc-1', label: '10 e 25', stdin: '10 25', expectedStdout: '25 10' },
       { id: 'tc-2', label: '0 e -5', stdin: '0 -5', expectedStdout: '-5 0' },
     ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bvoid\s+scambia\s*\(/,
+        message: 'Devi definire la funzione void scambia(int *a, int *b).',
+      },
+      {
+        pattern: /\bscambia\s*\(\s*&/,
+        message: 'Nel main devi chiamare scambia(&x, &y) passando gli indirizzi con &.',
+      },
+    ],
     hints: [
       'I parametri sono due puntatori: int *a e int *b.',
       'Dentro la funzione usa int tmp = *a; *a = *b; *b = tmp;.',
@@ -875,6 +891,12 @@ int main(void) {
     testCases: [
       { id: 'tc-1', label: 'Stampa con *(p+i)', stdin: '', expectedStdout: '2 4 6 8 10' },
     ],
+    requiredCodePatterns: [
+      {
+        pattern: /\*\(\s*p\s*\+/,
+        message: 'Usa la notazione con aritmetica dei puntatori *(p + i) al posto di v[i].',
+      },
+    ],
     hints: [
       'Il ciclo scorre i da 0 a 4 (i < 5).',
       'Ad ogni passo stampa printf("%d ", *(p + i));.',
@@ -945,6 +967,12 @@ int main(void) {
     expectedOutputSummary: 'Min: 4, Max: 29',
     testCases: [
       { id: 'tc-1', label: 'Min 4, Max 29', stdin: '', expectedStdout: 'Min: 4, Max: 29' },
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bminMax\s*\(/,
+        message: 'Completa e chiama la funzione minMax.',
+      },
     ],
     hints: [
       'Dentro minMax devi scrivere nei bersagli puntati: *min e *max.',
@@ -1019,6 +1047,12 @@ int main(void) {
     testCases: [
       { id: 'tc-1', label: 'Media 5.00', stdin: '2.0 4.0 6.0 8.0', expectedStdout: '5.00' },
       { id: 'tc-2', label: 'Media 3.25', stdin: '1.0 2.0 4.0 6.0', expectedStdout: '3.25' },
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bvoid\s+calcolaMedia\s*\(/,
+        message: 'Devi implementare la funzione void calcolaMedia(double *v, int n, double *ris).',
+      },
     ],
     hints: [
       'Dentro calcolaMedia usa un accumulatore locale double somma = 0.0;.',
