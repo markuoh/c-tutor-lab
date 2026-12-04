@@ -795,4 +795,328 @@ printf("%.2f\\n", (double)somma / n);`,
     },
     commonErrorsSummary: ['Ordine tra lettura di n e inizio del for'],
   },
+  {
+    id: 'm1-e13',
+    moduleId: 'mod-1',
+    order: 13,
+    title: 'Scegliere il ciclo giusto: for, while o do-while?',
+    type: 'concept',
+    language: 'c',
+    difficulty: 'Base',
+    xp: 25,
+    description:
+      'Devi scrivere una funzione `input()` che chiede all’utente un numero `N` e deve ripetere la richiesta finché `N <= 0` (l’utente deve poter inserire almeno il primo valore prima che venga controllato).\nQuale costrutto è il più adatto e perché?',
+    learningObjective:
+      'Distinguere con chiarezza quando usare for (numero noto di passi), while (0 o più passi su condizione ignota) e do-while (almeno 1 esecuzione garantita).',
+    conceptOptions: [
+      'Un ciclo for (int i = 0; i < N; i++), perché permette di controllare la validità di N ad ogni passo.',
+      'Un ciclo do { ... } while (N <= 0);, perché il blocco (la scanf) deve essere eseguito almeno una volta prima di valutare la condizione.',
+      'Un ciclo while (N > 0), perché si ferma appena l’utente inserisce un numero valido senza mai chiedere il primo.',
+      'È indifferente: in C for, while e do-while eseguono sempre almeno una iterazione.',
+    ],
+    correctOptionIndex: 1,
+    hints: [
+      'Chiediti: puoi controllare se N <= 0 PRIMA di aver chiesto a stdin il valore di N almeno una volta?',
+      'while controlla la condizione all’inizio (rischia 0 esecuzioni se N non è ancora stato letto); do-while controlla alla fine.',
+      'La validazione dell’input con almeno una lettura garantita è il caso d’uso classico di do { scanf(...); } while (...);.',
+    ],
+    solutionCode: `do {\n    scanf("%d", &N);\n} while (N <= 0);`,
+    whyItWorks: {
+      stepByStep: [
+        'for serve quando conosci già quante ripetizioni fare (es. i da 0 a N-1 per T passi temporali o N elementi di un vettore).',
+        'while controlla la condizione in testa: può eseguire anche 0 volte (perfetto per simulazioni che si fermano al verificarsi di un evento, es. while (K > 0 && t < T)).',
+        'do-while controlla la condizione in coda (ricorda il ; finale!): garantisce sempre almeno 1 esecuzione, quindi è ideale per la lettura e validazione dell’input.',
+      ],
+      keyStatements: [
+        { code: 'do { scanf("%d", &N); } while (N <= 0);', meaning: 'Legge almeno una volta, poi ripete solo se il valore non è valido.' },
+      ],
+      commonMistakes: [
+        'Usare while (N <= 0) su una variabile N non inizializzata: valore spazzatura e bug imprevedibili.',
+        'Dimenticare il punto e virgola ; alla fine di while (N <= 0); nel do-while.',
+      ],
+      alternativeExample: {
+        title: 'Tabella decisionale rapida',
+        code: `// 1) Numero di passi noto (N elementi, T istanti): usa FOR\nfor (int i = 0; i < N; i++) { ... }\n\n// 2) Fine ignota, potrebbe essere subito vera/falsa: usa WHILE\nwhile (K > 0 && t < T) { ... }\n\n// 3) Almeno 1 esecuzione obbligatoria (input): usa DO-WHILE\ndo { scanf("%d", &N); } while (N <= 0);`,
+        note: 'All’esame il prof sceglie spesso questi tre cicli esattamente in questi tre ruoli distinti.',
+      },
+    },
+    commonErrorsSummary: ['Confondere while e do-while sulla prima iterazione'],
+  },
+  {
+    id: 'm1-e14',
+    moduleId: 'mod-1',
+    order: 14,
+    title: 'Prevedi la differenza pratica tra while e do-while',
+    type: 'predict',
+    language: 'c',
+    difficulty: 'Base',
+    xp: 25,
+    description:
+      'Osserva cosa succede quando la condizione è già falsa fin dall’inizio (`x = 0`). Scrivi esattamente cosa stampa questo programma su schermo.',
+    learningObjective:
+      'Verificare concretamente che while esegue 0 volte se la condizione iniziale è falsa, mentre do-while esegue comunque 1 volta.',
+    displayCode: `#include <stdio.h>
+
+int main(void) {
+    int x = 0;
+
+    while (x > 0) {
+        printf("W:%d\\n", x);
+        x--;
+    }
+
+    do {
+        printf("D:%d\\n", x);
+        x--;
+    } while (x > 0);
+
+    return 0;
+}
+`,
+    starterCode: `#include <stdio.h>
+
+int main(void) {
+    int x = 0;
+
+    while (x > 0) {
+        printf("W:%d\\n", x);
+        x--;
+    }
+
+    do {
+        printf("D:%d\\n", x);
+        x--;
+    } while (x > 0);
+
+    return 0;
+}
+`,
+    expectedPrediction: 'D:0',
+    expectedOutputSummary: 'D:0',
+    hints: [
+      'All’inizio x vale 0. Nel while la condizione x > 0 viene controllata subito: 0 > 0 è falso!',
+      'Quindi il blocco while non parte proprio (0 stampe). Subito dopo inizia il do-while che prima esegue il corpo e solo dopo controlla x > 0.',
+      'Il do-while stampa D:0, decrementa x a -1, controlla -1 > 0 (falso) ed esce. Output esatto: D:0.',
+    ],
+    solutionCode: `// Output prodotto:\nD:0`,
+    whyItWorks: {
+      stepByStep: [
+        'Nel while (x > 0), la condizione è controllata PRIMA di entrare: 0 > 0 è falso, quindi il corpo viene saltato completamente.',
+        'Nel do { ... } while (x > 0);, il programma entra nel corpo PRIMA di controllare la condizione, stampa D:0 e porta x a -1.',
+        'Alla fine del corpo verifica (-1 > 0), che è falso, quindi termina dopo esattamente 1 esecuzione.',
+      ],
+      keyStatements: [
+        { code: 'while (cond) { ... }', meaning: '0 o più iterazioni (controllo in testa).' },
+        { code: 'do { ... } while (cond);', meaning: '1 o più iterazioni (controllo in coda).' },
+      ],
+      commonMistakes: [
+        'Pensare che anche do-while salti il blocco se x == 0.',
+      ],
+      alternativeExample: {
+        title: 'Quando while è meglio di do-while',
+        code: `// Se leggi da file, usa WHILE perché il file potrebbe essere vuoto!\nwhile (fscanf(fp, "%d", &val) == 1) { ... }`,
+        note: 'Con i file NON si usa do-while, perché se il file è vuoto faresti comunque un giro con dati non letti.',
+      },
+    },
+    commonErrorsSummary: ['Dimenticare che do-while esegue almeno 1 volta'],
+  },
+  {
+    id: 'm1-e15',
+    moduleId: 'mod-1',
+    order: 15,
+    title: 'Ciclo while con doppia condizione di arresto (stile Roulette)',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Intermedio',
+    xp: 35,
+    description:
+      'In una simulazione di gioco (come la scheda Roulette), parti con un capitale `K` e un numero massimo di turni `T`. A ogni turno `t` (partendo da `t = 0`), perdi o guadagni una variazione `delta` letta da stdin (un intero per turno disponibile).\n' +
+      'Poiché NON sai in anticipo in quale turno il capitale potrebbe scendere a `0` o sotto, usa un ciclo **`while` (non `for`)** con doppia condizione `while (K > 0 && t < T)`:\n' +
+      '1. Leggi `K` e `T` iniziali da stdin.\n' +
+      '2. Finché `K > 0 && t < T`, leggi `delta`, aggiorna `K += delta;` e incrementa `t++;`.\n' +
+      '3. Alla fine stampa esattamente `Turni: <t> Capitale: <K>`.',
+    learningObjective:
+      'Capire perché un ciclo while con condizione composta (K > 0 && t < T) sostituisce naturalmente il for quando l’uscita può avvenire in anticipo.',
+    starterCode: `#include <stdio.h>
+
+int main(void) {
+    int K, T;
+    scanf("%d %d", &K, &T);
+    int t = 0;
+
+    // Usa while (K > 0 && t < T) leggendo delta ad ogni turno
+    
+    printf("Turni: %d Capitale: %d\\n", t, K);
+    return 0;
+}
+`,
+    sampleInput: '10 5\n-4 -3 -5 10 10',
+    expectedOutputSummary: 'Turni: 3 Capitale: -2',
+    testCases: [
+      {
+        id: 'tc-1',
+        label: 'Capitale azzerato prima della scadenza di T (esce dopo 3 turni)',
+        stdin: '10 5\n-4 -3 -5 10 10',
+        expectedStdout: 'Turni: 3 Capitale: -2',
+      },
+      {
+        id: 'tc-2',
+        label: 'Arriva fino a T turni con capitale sempre positivo',
+        stdin: '10 4\n-2 5 -1 3',
+        expectedStdout: 'Turni: 4 Capitale: 15',
+      },
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /\bwhile\s*\(/,
+        message: 'Usa un ciclo while (es. while (K > 0 && t < T)): questo è il caso classico in cui il numero di turni effettivo non è fisso.',
+      },
+      {
+        pattern: /^(?!.*\bfor\s*\()[\s\S]*$/m,
+        message: 'Non usare for qui: usa while (K > 0 && t < T) per fermarti appena il capitale K <= 0 oppure t raggiunge T.',
+      },
+    ],
+    hints: [
+      'Qui il ciclo può fermarsi per due motivi: o finiscono i soldi (K <= 0) o finiscono i turni massimi (t == T).',
+      'Scrivi while (K > 0 && t < T) { int delta; scanf("%d", &delta); K += delta; t++; }.',
+      'Nel primo test dopo 3 letture (-4, -3, -5), K diventa 10 - 12 = -2: la condizione K > 0 è falsa e il while si ferma senza leggere i due 10 successivi!',
+    ],
+    solutionCode: `#include <stdio.h>
+
+int main(void) {
+    int K, T;
+    scanf("%d %d", &K, &T);
+    int t = 0;
+
+    while (K > 0 && t < T) {
+        int delta;
+        scanf("%d", &delta);
+        K += delta;
+        t++;
+    }
+
+    printf("Turni: %d Capitale: %d\\n", t, K);
+    return 0;
+}
+`,
+    whyItWorks: {
+      stepByStep: [
+        'Se avessimo usato for (int t = 0; t < T; t++), avremmo eseguito sempre T giri anche dopo la bancarotta (K <= 0).',
+        'Con while (K > 0 && t < T) controlliamo entrambe le condizioni prima di ogni turno: se una delle due diventa falsa, si esce subito.',
+        'Nota l’operatore && (E logico): serve che siano vere ENTRAMBE per continuare.',
+      ],
+      keyStatements: [
+        { code: 'while (K > 0 && t < T)', meaning: 'Continua finché hai capitale positivo E non hai raggiunto T turni.' },
+      ],
+      commonMistakes: [
+        'Scrivere || (oppure) invece di && (e): continuerebbe anche con K <= 0 finché t < T.',
+        'Dimenticare t++ dentro il while generando un ciclo infinito quando K resta > 0.',
+      ],
+      alternativeExample: {
+        title: 'Confronto diretto con il for',
+        code: `// FOR: passi sempre fissi a T\nfor (int t = 0; t < T; t++) { ... }\n\n// WHILE: uscita anticipata possibile\nwhile (K > 0 && t < T) { ... t++; }`,
+        note: 'Usa for se devi fare esattamente N passi; usa while se una condizione può interrompere prima il processo.',
+      },
+    },
+    commonErrorsSummary: ['Usare || invece di &&', 'Dimenticare t++ dentro il while'],
+  },
+  {
+    id: 'm1-e16',
+    moduleId: 'mod-1',
+    order: 16,
+    title: 'Combo d’esame: validazione con do-while + decadimento con while',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Intermedio',
+    xp: 40,
+    description:
+      'Metti insieme i due cicli nei loro ruoli reali da programma d’esame:\n' +
+      '1. Usa un ciclo **`do-while`** per leggere da stdin un numero `double x` finché non è strettamente positivo (`x <= 0.0` va scartato e rilegge il successivo).\n' +
+      '2. Memorizza il valore valido accettato in `double partenza = x;`.\n' +
+      '3. Poi usa un ciclo **`while (x > 1.0)`** che dimezza `x` ad ogni passo (`x /= 2.0;`) e conta i passi `passi++` (non sai prima quanti dimezzamenti servono!).\n' +
+      '4. Stampa esattamente `Partenza: %.2f Passi: %d`.',
+    learningObjective:
+      'Combinare nello stesso programma do-while (input garantito >=1 volta) e while (arresto per convergenza sconosciuta a priori).',
+    starterCode: `#include <stdio.h>
+
+int main(void) {
+    double x;
+    // 1. Validazione con do-while finché x <= 0.0
+
+    double partenza = x;
+    int passi = 0;
+    // 2. Dimezza x con while (x > 1.0) contando passi
+
+    printf("Partenza: %.2f Passi: %d\\n", partenza, passi);
+    return 0;
+}
+`,
+    sampleInput: '-3.0 0.0 10.0',
+    expectedOutputSummary: 'Partenza: 10.00 Passi: 4',
+    testCases: [
+      {
+        id: 'tc-1',
+        label: 'Scarta -3.0 e 0.0 nel do-while, accetta 10.0 (10->5->2.5->1.25->0.625)',
+        stdin: '-3.0 0.0 10.0',
+        expectedStdout: 'Partenza: 10.00 Passi: 4',
+        numericTolerance: 0.01,
+      },
+      {
+        id: 'tc-2',
+        label: 'Valore già <= 1.0 (while esegue 0 volte!)',
+        stdin: '0.8',
+        expectedStdout: 'Partenza: 0.80 Passi: 0',
+        numericTolerance: 0.01,
+      },
+    ],
+    requiredCodePatterns: [
+      { pattern: /\bdo\b[\s\S]*\bwhile\s*\(/, message: 'Usa do { ... } while (...); per leggere e validare x.' },
+      { pattern: /\bwhile\s*\([^)]*>\s*1(?:\.0)?/, message: 'Usa un ciclo while (x > 1.0) per il dimezzamento (così per x = 0.8 fa 0 passi).' },
+    ],
+    hints: [
+      'Parte 1 (do-while): do { scanf("%lf", &x); } while (x <= 0.0);',
+      'Parte 2 (while): while (x > 1.0) { x /= 2.0; passi++; }',
+      'Controlla il caso 0.8: viene accettato dal do-while (> 0), poi while (0.8 > 1.0) è subito falso e fa 0 passi!',
+    ],
+    solutionCode: `#include <stdio.h>
+
+int main(void) {
+    double x;
+    do {
+        scanf("%lf", &x);
+    } while (x <= 0.0);
+
+    double partenza = x;
+    int passi = 0;
+    while (x > 1.0) {
+        x /= 2.0;
+        passi++;
+    }
+
+    printf("Partenza: %.2f Passi: %d\\n", partenza, passi);
+    return 0;
+}
+`,
+    whyItWorks: {
+      stepByStep: [
+        'Il do-while garantisce di leggere almeno il primo numero e di scartare automaticamente eventuali valori <= 0.',
+        'Il while (x > 1.0) è fondamentale nella seconda parte perché se x = 0.80 (già <= 1.0) il numero di passi deve essere 0: un do-while lo avrebbe dimezzato per errore a 0.40!',
+      ],
+      keyStatements: [
+        { code: 'do { scanf("%lf", &x); } while (x <= 0.0);', meaning: 'Input: deve girare almeno 1 volta.' },
+        { code: 'while (x > 1.0) { x /= 2.0; passi++; }', meaning: 'Convergenza: può girare 0 volte se x è già <= 1.0.' },
+      ],
+      commonMistakes: [
+        'Usare un secondo do-while per il dimezzamento (sbaglia su x = 0.8 dando Passi: 1 invece di 0!).',
+        'Usare %f invece di %lf dentro scanf per un double.',
+      ],
+      alternativeExample: {
+        title: 'Quando invece servirebbe il for',
+        code: `// Se il problema chiedesse "dimezza ESATTAMENTE 5 volte":\nfor (int k = 0; k < 5; k++) x /= 2.0;`,
+        note: 'Numero fisso di passi -> for; soglia di convergenza -> while; validazione input -> do-while.',
+      },
+    },
+    commonErrorsSummary: ['Usare do-while al posto di while nel dimezzamento', '%f invece di %lf in scanf'],
+  },
 ];
+

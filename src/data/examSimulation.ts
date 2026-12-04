@@ -514,3 +514,503 @@ int main(void) {
     commonErrorsSummary: ['Dividere per n invece di (n-1)', 'Usare abs() invece di fabs()'],
   },
 ];
+
+export const LAB_PARZIALE_EXERCISES: ExamExercise[] = [
+  {
+    id: 'lab-1',
+    moduleId: 'exam',
+    order: 1,
+    topicTag: 'Scheda Lab 1 · Camminatori 1D (Puntatori + Heap + File)',
+    recommendedModuleId: 'mod-7',
+    title: 'Problema 1: Camminatori casuali su [0, 2L] con distribuzione su file',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Avanzato',
+    xp: 0,
+    description:
+      'Simula N camminatori casuali su un segmento intero [0, 2L]. Tutti partono da x_i(0) = L. A ogni passo, se un camminatore non è su un bordo (0 < x[i] < 2*L), con probabilità a resta fermo e con probabilità 1 - a si sposta (+1 con probabilità b, -1 con probabilità 1 - b).\n' +
+      'Istruzioni dettagliate:\n' +
+      '1. Scrivi void input(int *N, int *L, int *T, double *a, double *b) che legge i 5 valori in un ciclo do-while controllando N > 0, L > 0, T > 0, 0 < a < 1 e 0 < b < 1.\n' +
+      '2. Nel main chiama input(&N, &L, &T, &a, &b), alloca dinamicamente d con calloc(2 * L + 1, sizeof(int)) e x con malloc(N * sizeof(int)) (con controllo NULL), inizializza tutti gli x[i] = L e chiama srand(7).\n' +
+      '3. Scrivi void passo(int *x, int N, int L, double a, double b) usando u = (double)rand() / RAND_MAX.\n' +
+      '4. Scrivi void distribuzione(int *x, int N, int *d, int L) che azzera d[0..2*L] e conta d[x[i]]++.\n' +
+      '5. Scrivi double media(int *x, int N, double *varianza) che ritorna la media e salva la varianza sum((x[i]-m)^2)/N in *varianza.\n' +
+      '6. Apri "camminatori.dat" in scrittura ("w"): per T passi chiama passo e media, scrivendo t, media e varianza.\n' +
+      '7. Chiama distribuzione, apri "camminatori-distr.dat" e scrivi k e d[k] per k da 0 a 2*L. Chiudi i file e libera x e d con free.\n' +
+      '8. Prima di terminare stampa su schermo: Valido: 1 Conservazione: <somma_di_d> (dove somma_di_d è la somma effettiva dei conteggi in d, che deve valere N).',
+    learningObjective:
+      'Affrontare una traccia completa di laboratorio d’esame collegando input con puntatori, malloc/calloc/free, probabilità con rand() e scrittura di file .dat.',
+    starterCode: `#include <stdio.h>
+#include <stdlib.h>
+
+void input(int *N, int *L, int *T, double *a, double *b) {
+    // Leggi e valida con do-while: N>0, L>0, T>0, 0<a<1, 0<b<1
+}
+
+void passo(int *x, int N, int L, double a, double b) {
+    // Aggiorna ogni camminatore se 0 < x[i] < 2*L
+}
+
+void distribuzione(int *x, int N, int *d, int L) {
+    // Azzera d[0..2*L] e conta d[x[i]]++
+}
+
+double media(int *x, int N, double *varianza) {
+    // Ritorna media e salva varianza in *varianza
+    return 0.0;
+}
+
+int main(void) {
+    int N, L, T;
+    double a, b;
+    input(&N, &L, &T, &a, &b);
+
+    // Alloca d (calloc) e x (malloc), inizializza x[i] = L, srand(7)
+    // Ciclo T passi su "camminatori.dat", poi distribuzione su "camminatori-distr.dat"
+    // fclose, free, e printf("Valido: %d Conservazione: %d\\n", valido, sommaD);
+    return 0;
+}
+`,
+    sampleInput: '20 5 15 0.2 0.5',
+    expectedOutputSummary: 'Valido: 1 Conservazione: 20',
+    testCases: [
+      {
+        id: 'lab1-tc1',
+        label: 'Simulazione 20 camminatori, L=5, T=15',
+        stdin: '20 5 15 0.2 0.5',
+        expectedStdout: 'Valido: 1 Conservazione: 20',
+      },
+      {
+        id: 'lab1-tc2',
+        label: 'Test validazione do-while (scarta N=-5 poi legge dati validi)',
+        stdin: '-5 5 15 0.2 0.5\n12 4 8 0.3 0.7',
+        expectedStdout: 'Valido: 1 Conservazione: 12',
+      },
+    ],
+    requiredCodePatterns: [
+      { pattern: /\bvoid\s+input\s*\(/, message: 'Definisci void input(int *N, int *L, int *T, double *a, double *b).' },
+      { pattern: /\bvoid\s+passo\s*\(/, message: 'Definisci void passo(int *x, int N, int L, double a, double b).' },
+      { pattern: /\bvoid\s+distribuzione\s*\(/, message: 'Definisci void distribuzione(int *x, int N, int *d, int L).' },
+      { pattern: /\bdouble\s+media\s*\(/, message: 'Definisci double media(int *x, int N, double *varianza).' },
+      { pattern: /\bcalloc\s*\(/, message: 'Usa calloc per allocare e azzerare il vettore distribuzione d.' },
+      { pattern: /\bmalloc\s*\(/, message: 'Usa malloc per allocare il vettore posizioni x.' },
+      { pattern: /\bfopen\s*\(/, message: 'Apri i file .dat con fopen.' },
+      { pattern: /\bfclose\s*\(/, message: 'Chiudi entrambi i file con fclose.' },
+      { pattern: /\bfree\s*\(/, message: 'Libera la memoria dinamica con free.' },
+    ],
+    hints: ['', '', ''],
+    solutionCode: `#include <stdio.h>
+#include <stdlib.h>
+
+void input(int *N, int *L, int *T, double *a, double *b) {
+    do {
+        scanf("%d %d %d %lf %lf", N, L, T, a, b);
+    } while (*N <= 0 || *L <= 0 || *T <= 0 || *a <= 0.0 || *a >= 1.0 || *b <= 0.0 || *b >= 1.0);
+}
+
+void passo(int *x, int N, int L, double a, double b) {
+    for (int i = 0; i < N; i++) {
+        if (x[i] > 0 && x[i] < 2 * L) {
+            double u1 = (double)rand() / RAND_MAX;
+            if (u1 >= a) {
+                double u2 = (double)rand() / RAND_MAX;
+                if (u2 < b) {
+                    x[i]++;
+                } else {
+                    x[i]--;
+                }
+            }
+        }
+    }
+}
+
+void distribuzione(int *x, int N, int *d, int L) {
+    for (int k = 0; k <= 2 * L; k++) {
+        d[k] = 0;
+    }
+    for (int i = 0; i < N; i++) {
+        if (x[i] >= 0 && x[i] <= 2 * L) {
+            d[x[i]]++;
+        }
+    }
+}
+
+double media(int *x, int N, double *varianza) {
+    double somma = 0.0;
+    for (int i = 0; i < N; i++) {
+        somma += x[i];
+    }
+    double m = somma / N;
+    double scarti2 = 0.0;
+    for (int i = 0; i < N; i++) {
+        double diff = x[i] - m;
+        scarti2 += diff * diff;
+    }
+    *varianza = scarti2 / N;
+    return m;
+}
+
+int main(void) {
+    int N, L, T;
+    double a, b;
+    input(&N, &L, &T, &a, &b);
+
+    int *d = (int *)calloc(2 * L + 1, sizeof(int));
+    int *x = (int *)malloc(N * sizeof(int));
+    if (d == NULL || x == NULL) {
+        free(d);
+        free(x);
+        return 1;
+    }
+
+    for (int i = 0; i < N; i++) {
+        x[i] = L;
+    }
+    srand(7);
+
+    FILE *fp = fopen("camminatori.dat", "w");
+    if (fp == NULL) {
+        free(d);
+        free(x);
+        return 1;
+    }
+
+    double m = (double)L, var = 0.0;
+    for (int t = 0; t < T; t++) {
+        passo(x, N, L, a, b);
+        m = media(x, N, &var);
+        fprintf(fp, "%d %.6f %.6f\\n", t, m, var);
+    }
+    fclose(fp);
+
+    distribuzione(x, N, d, L);
+    FILE *fd = fopen("camminatori-distr.dat", "w");
+    if (fd == NULL) {
+        free(d);
+        free(x);
+        return 1;
+    }
+    int sommaD = 0;
+    for (int k = 0; k <= 2 * L; k++) {
+        fprintf(fd, "%d %d\\n", k, d[k]);
+        sommaD += d[k];
+    }
+    fclose(fd);
+
+    int valido = (m >= 0.0 && m <= 2.0 * L && var >= 0.0) ? 1 : 0;
+    printf("Valido: %d Conservazione: %d\\n", valido, sommaD);
+
+    free(x);
+    free(d);
+    return 0;
+}
+`,
+    whyItWorks: {
+      stepByStep: [
+        'In void input(int *N, ...) i parametri sono già puntatori: dentro scanf non si usa &, mentre nel controllo do-while si usa *N.',
+        'd ha dimensione 2 * L + 1 perché gli indici validi vanno da 0 a 2*L inclusi; calloc li azzera subito.',
+        'media restituisce la media via return e salva la varianza nella variabile del main tramite *varianza.',
+        'La somma di tutte le frequenze in d[0..2*L] deve sempre conservare il numero totale N di camminatori.',
+      ],
+      keyStatements: [
+        { code: 'scanf("%d %d %d %lf %lf", N, L, T, a, b);', meaning: 'Lettura diretta sugli indirizzi ricevuti da input, senza &.' },
+        { code: 'int *d = (int *)calloc(2 * L + 1, sizeof(int));', meaning: '2*L+1 celle inizializzate a 0 per tutte le posizioni [0..2L].' },
+      ],
+      commonMistakes: [
+        'Mettere & davanti ai parametri dentro void input(...) causando crash o bug.',
+        'Allocare d lungo 2*L invece di 2*L + 1 andando fuori bordo su d[2*L].',
+        'Dimenticare il cast (double) in (double)rand() / RAND_MAX.',
+      ],
+      alternativeExample: {
+        title: 'Variante con offset [-L, +L]',
+        code: `// Se x[i] parte da 0 e si muove tra -L e +L:\nd[x[i] + L]++;`,
+        note: 'Quando le posizioni possono essere negative, si somma +L per ottenere indici >= 0.',
+      },
+    },
+    commonErrorsSummary: ['& superfluo in input()', 'Allocazione 2*L invece di 2*L+1', 'Dimenticare free/fclose'],
+  },
+  {
+    id: 'lab-2',
+    moduleId: 'exam',
+    order: 2,
+    topicTag: 'Scheda Lab 2 · Roulette (while + sprintf + Puntatori)',
+    recommendedModuleId: 'mod-5',
+    title: 'Problema 2: Simulazione Roulette con while(K > 0 && t < T) e sprintf',
+    type: 'write',
+    language: 'c',
+    difficulty: 'Avanzato',
+    xp: 0,
+    description:
+      'Simula R partite a roulette partendo da capitale iniziale K0 per al più T turni con strategia s (1..4):\n' +
+      '- s = 1: punta sempre 1 su pari.\n' +
+      '- s = 2: punta 1 alternando pari (t pari) e dispari (t dispari).\n' +
+      '- s = 3 (raddoppio): punta 1 se al turno prima ha vinto (g == 0), altrimenti 2*g (senza superare il capitale K).\n' +
+      '- s = 4: punta tutto K su pari.\n' +
+      'Istruzioni dettagliate:\n' +
+      '1. Scrivi void input(int *K0, int *T, int *s, int *R) validando con do-while: K0 > 0, T > 0, 1 <= s <= 4, R > 0.\n' +
+      '2. Scrivi int turno(int *K, int s, int t, int g) che estrae r = rand() % 37 (0 perde sempre; pari/dispari vincono il doppio della puntata), aggiorna *K tramite puntatore e restituisce 0 se vince oppure la puntata g persa.\n' +
+      '3. Scrivi void gioca(int *c, int K, int T, int s) che usa un ciclo while (K > 0 && t < T) chiamando turno(&K, s, t, g) e accumulando c[t] += K;.\n' +
+      '4. Nel main chiama srand(7), alloca c con calloc(T, sizeof(int)), chiama R volte gioca(c, K0, T, s), costruisci il nome file con sprintf(filename, "roulette-%d.dat", s), salva t e (double)c[t]/R sul file, chiudi il file, libera c e stampa:\n' +
+      'File: <filename> Ripetizioni: <R> Passi: <T>',
+    learningObjective:
+      'Usare il ciclo while con doppia condizione di arresto, modificare uno stato tramite puntatore (*K) e generare nomi di file dinamici con sprintf.',
+    starterCode: `#include <stdio.h>
+#include <stdlib.h>
+
+void input(int *K0, int *T, int *s, int *R) {
+    // Leggi e valida K0>0, T>0, 1<=s<=4, R>0
+}
+
+int turno(int *K, int s, int t, int g) {
+    // Calcola puntata, estrai r = rand() % 37, aggiorna *K, ritorna 0 se vince o puntata se perde
+    return 0;
+}
+
+void gioca(int *c, int K, int T, int s) {
+    // Usa while (K > 0 && t < T) per simulare una partita
+}
+
+int main(void) {
+    int K0, T, s, R;
+    input(&K0, &T, &s, &R);
+    srand(7);
+
+    // Alloca c con calloc, ripeti R volte gioca, salva su roulette-<s>.dat con sprintf
+    // fclose, free, e stampa: File: roulette-<s>.dat Ripetizioni: <R> Passi: <T>
+    return 0;
+}
+`,
+    sampleInput: '10 20 1 15',
+    expectedOutputSummary: 'File: roulette-1.dat Ripetizioni: 15 Passi: 20',
+    testCases: [
+      {
+        id: 'lab2-tc1',
+        label: 'Strategia 1 (puntata fissa) su 15 partite',
+        stdin: '10 20 1 15',
+        expectedStdout: 'File: roulette-1.dat Ripetizioni: 15 Passi: 20',
+      },
+      {
+        id: 'lab2-tc2',
+        label: 'Validazione strategia s=9 scartata, poi strategia 3 (raddoppio)',
+        stdin: '10 15 9 10\n10 15 3 10',
+        expectedStdout: 'File: roulette-3.dat Ripetizioni: 10 Passi: 15',
+      },
+    ],
+    requiredCodePatterns: [
+      { pattern: /\bwhile\s*\(/, message: 'Usa un ciclo while (es. while (K > 0 && t < T)) in gioca e do-while in input.' },
+      { pattern: /\bsprintf\s*\(/, message: 'Genera il nome del file con sprintf(filename, "roulette-%d.dat", s);.' },
+      { pattern: /\bcalloc\s*\(/, message: 'Alloca e azzera c con calloc(T, sizeof(int)).' },
+      { pattern: /\bfopen\s*\(/, message: 'Apri il file con fopen(filename, "w").' },
+      { pattern: /\bfclose\s*\(/, message: 'Chiudi il file con fclose(fp);.' },
+      { pattern: /\bfree\s*\(/, message: 'Libera il vettore c con free(c);.' },
+    ],
+    hints: ['', '', ''],
+    solutionCode: `#include <stdio.h>
+#include <stdlib.h>
+
+void input(int *K0, int *T, int *s, int *R) {
+    do {
+        scanf("%d %d %d %d", K0, T, s, R);
+    } while (*K0 <= 0 || *T <= 0 || *s < 1 || *s > 4 || *R <= 0);
+}
+
+int turno(int *K, int s, int t, int g) {
+    int puntata = 1;
+    if (s == 3) {
+        puntata = (g == 0) ? 1 : 2 * g;
+    } else if (s == 4) {
+        puntata = *K;
+    }
+    if (puntata > *K) {
+        puntata = *K;
+    }
+
+    int r = rand() % 37;
+    int vince = 0;
+    if (r > 0) {
+        if (s == 2 && (t % 2 == 1)) {
+            if (r % 2 == 1) vince = 1;
+        } else {
+            if (r % 2 == 0) vince = 1;
+        }
+    }
+
+    if (vince) {
+        *K += puntata;
+        return 0;
+    }
+    *K -= puntata;
+    return puntata;
+}
+
+void gioca(int *c, int K, int T, int s) {
+    int t = 0;
+    int g = 0;
+    while (K > 0 && t < T) {
+        g = turno(&K, s, t, g);
+        c[t] += K;
+        t++;
+    }
+}
+
+int main(void) {
+    int K0, T, s, R;
+    input(&K0, &T, &s, &R);
+    srand(7);
+
+    int *c = (int *)calloc(T, sizeof(int));
+    if (c == NULL) {
+        return 1;
+    }
+
+    for (int i = 0; i < R; i++) {
+        gioca(c, K0, T, s);
+    }
+
+    char filename[64];
+    sprintf(filename, "roulette-%d.dat", s);
+    FILE *fp = fopen(filename, "w");
+    if (fp == NULL) {
+        free(c);
+        return 1;
+    }
+
+    for (int t = 0; t < T; t++) {
+        fprintf(fp, "%d %.6f\\n", t, (double)c[t] / R);
+    }
+    fclose(fp);
+    free(c);
+
+    printf("File: %s Ripetizioni: %d Passi: %d\\n", filename, R, T);
+    return 0;
+}
+`,
+    whyItWorks: {
+      stepByStep: [
+        'In gioca non sappiamo a priori a quale turno t finirà il capitale K: per questo si usa while (K > 0 && t < T) e non un for.',
+        'Passare &K a turno(&K, ...) permette a turno di modificare direttamente il capitale della partita.',
+        'sprintf(filename, "roulette-%d.dat", s) costruisce in memoria la stringa esatta richiesta per ciascuna strategia.',
+      ],
+      keyStatements: [
+        { code: 'while (K > 0 && t < T)', meaning: 'Condizione di arresto doppia: termina se finiscono i soldi o scadono i turni.' },
+        { code: 'sprintf(filename, "roulette-%d.dat", s);', meaning: 'Formatta il nome del file in un buffer char[].' },
+      ],
+      commonMistakes: [
+        'Usare un for(t=0; t<T; t++) continuando a giocare anche quando K <= 0.',
+        'Dimenticare che 0 alla roulette fa perdere sia pari sia dispari.',
+      ],
+      alternativeExample: {
+        title: 'Contare il numero medio di giocatori attivi',
+        code: `// Oltre a c[t] += K, usa un secondo array int *attivi = calloc(T, sizeof(int));\nif (K > 0) attivi[t]++;`,
+        note: 'Con due array paralleli ottieni sia il capitale medio sia la frazione di partite ancora attive al turno t.',
+      },
+    },
+    commonErrorsSummary: ['Usare for invece di while (K > 0 && t < T)', 'Errore nella firma o chiamata di sprintf'],
+  },
+  {
+    id: 'lab-3',
+    moduleId: 'exam',
+    order: 3,
+    topicTag: 'Scheda Lab 3 · Python Matplotlib (3 Pannelli)',
+    recommendedModuleId: 'mod-6',
+    title: 'Grafico completo dei Camminatori con np.loadtxt e subplots(1, 3)',
+    type: 'write',
+    language: 'python',
+    difficulty: 'Intermedio',
+    xp: 0,
+    description:
+      'Completa lo script Python richiesto al punto 9 della Scheda 1 (Camminatori) per visualizzare in una figura con 3 pannelli affiancati (`fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))`):\n' +
+      '1. Carica `t, m, var` da `"camminatori.dat"` con `np.loadtxt(..., unpack=True)`.\n' +
+      '2. Carica `pos, freq` da `"camminatori-distr.dat"` con `np.loadtxt(..., unpack=True)`.\n' +
+      '3. Su `axes[0]` disegna `plot(t, m)` con titolo ed etichette.\n' +
+      '4. Su `axes[1]` disegna `plot(t, var)` con titolo ed etichette.\n' +
+      '5. Su `axes[2]` disegna `bar(pos, freq)` per la distribuzione finale.\n' +
+      '6. Chiama `plt.tight_layout()`, `plt.savefig("camminatori.pdf")` e poi `plt.show()`.',
+    learningObjective:
+      'Scrivere autonomamente lo script Python di analisi dei file .dat con figura multi-pannello ed esportazione PDF.',
+    starterCode: `import numpy as np
+import matplotlib.pyplot as plt
+
+# 1. Carica camminatori.dat (t, m, var) e camminatori-distr.dat (pos, freq)
+
+# 2. Crea figura 1x3 con plt.subplots(1, 3, figsize=(15, 4.5))
+
+# 3. Disegna axes[0].plot, axes[1].plot, axes[2].bar con titoli ed etichette
+
+# 4. plt.tight_layout(), plt.savefig("camminatori.pdf"), plt.show()
+`,
+    pythonExpectedTokens: [
+      'np.loadtxt',
+      'unpack=True',
+      'plt.subplots(1,3',
+      'axes[0].plot',
+      'axes[1].plot',
+      'axes[2].bar',
+      'plt.tight_layout()',
+      'plt.savefig',
+      'plt.show()',
+    ],
+    requiredCodePatterns: [
+      {
+        pattern: /camminatori\.dat[\s\S]*camminatori-distr\.dat|camminatori-distr\.dat[\s\S]*camminatori\.dat/,
+        message: 'Carica entrambi i file "camminatori.dat" e "camminatori-distr.dat" con np.loadtxt.',
+      },
+      {
+        pattern: /savefig\([\s\S]*\)\s*[\r\n]+[\s\S]*plt\.show\(/,
+        message: 'Chiama plt.savefig(...) PRIMA di plt.show(), altrimenti salvi una figura vuota.',
+      },
+    ],
+    hints: ['', '', ''],
+    solutionCode: `import numpy as np
+import matplotlib.pyplot as plt
+
+t, m, var = np.loadtxt("camminatori.dat", unpack=True)
+pos, freq = np.loadtxt("camminatori-distr.dat", unpack=True)
+
+fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+
+axes[0].plot(t, m, color="tab:blue", lw=1.8)
+axes[0].set_title("Posizione media")
+axes[0].set_xlabel("Tempo t")
+axes[0].set_ylabel("Media")
+axes[0].grid(True, alpha=0.3)
+
+axes[1].plot(t, var, color="tab:orange", lw=1.8)
+axes[1].set_title("Varianza nel tempo")
+axes[1].set_xlabel("Tempo t")
+axes[1].set_ylabel("Varianza")
+axes[1].grid(True, alpha=0.3)
+
+axes[2].bar(pos, freq, width=0.8, color="tab:green", alpha=0.85)
+axes[2].set_title("Distribuzione finale")
+axes[2].set_xlabel("Posizione x")
+axes[2].set_ylabel("Camminatori")
+axes[2].grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig("camminatori.pdf")
+plt.show()
+`,
+    whyItWorks: {
+      stepByStep: [
+        'np.loadtxt("...", unpack=True) legge le colonne separate da spazi e le assegna direttamente alle variabili Python.',
+        'plt.subplots(1, 3, ...) restituisce un array axes con 3 pannelli affiancati: axes[0], axes[1], axes[2].',
+        'plt.savefig("camminatori.pdf") va sempre eseguito prima di plt.show().',
+      ],
+      keyStatements: [
+        { code: 'fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))', meaning: 'Crea 3 assi orizzontali nella stessa finestra.' },
+      ],
+      commonMistakes: [
+        'Mettere plt.show() prima di plt.savefig(...), salvando un file PDF bianco.',
+        'Dimenticare unpack=True quando si assegnano più colonne (t, m, var = ...).',
+      ],
+      alternativeExample: {
+        title: 'Salvataggio alternativo in PNG',
+        code: `plt.savefig("camminatori.png", dpi=200)`,
+        note: 'Puoi esportare sia in .pdf (vettoriale) sia in .png ad alta risoluzione.',
+      },
+    },
+    commonErrorsSummary: ['plt.show() prima di plt.savefig()', 'Dimenticare unpack=True in np.loadtxt'],
+  },
+];
+

@@ -227,7 +227,7 @@ export default function App() {
 
       {/* Badge Toast Notification */}
       {unlockedBadgeDef && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-emerald-500/50 bg-[#11201F] p-4 shadow-xl">
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-emerald-500/50 bg-[#11201F] p-4 shadow-xl print:hidden">
           <div className="flex items-start gap-3">
             <Trophy className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
             <div className="space-y-1 flex-1">
@@ -315,7 +315,7 @@ export default function App() {
       </div>
 
       {/* Quiet Footer */}
-      <footer className="mt-12 border-t border-[#1C2536] bg-[#090D14]">
+      <footer className="mt-12 border-t border-[#1C2536] bg-[#090D14] print:hidden">
         <div className="mx-auto flex max-w-[1440px] flex-col sm:flex-row items-center justify-between gap-3 px-4 py-5 sm:px-6 lg:px-8 text-xs text-slate-500">
           <span>C Tutor Lab · Laboratorio didattico per Fondamenti di Informatica</span>
           <div className="flex items-center gap-4">

@@ -1688,21 +1688,7 @@ class VirtualMachine {
       } else if (spec === 'c') {
         formatted = String.fromCharCode(Math.trunc(val.num));
       } else if (spec === 's') {
-        if (val.strVal !== undefined) {
-          formatted = val.strVal;
-        } else if (this.stringPool.has(val.num)) {
-          formatted = this.stringPool.get(val.num)!;
-        } else {
-          // Read null-terminated char array from virtual memory
-          let s = '';
-          let cur = Math.trunc(val.num);
-          for (let k = 0; k < 512; k++) {
-            const c = this.memory.get(cur + k) ?? 0;
-            if (c === 0) break;
-            s += String.fromCharCode(c);
-          }
-          formatted = s;
-        }
+        formatted = this.readCString(val);
       } else if (spec === 'p' || spec === 'x' || spec === 'X') {
         const hex = Math.max(0, Math.trunc(val.num)).toString(16);
         formatted = spec === 'p' ? `0x${hex}` : spec === 'X' ? hex.toUpperCase() : hex;
@@ -1721,6 +1707,19 @@ class VirtualMachine {
     return out;
   }
 
+  readCString(val: RuntimeVal): string {
+    if (val.strVal !== undefined) return val.strVal;
+    if (this.stringPool.has(val.num)) return this.stringPool.get(val.num)!;
+    let s = '';
+    const cur = Math.trunc(val.num);
+    for (let k = 0; k < 512; k++) {
+      const c = this.memory.get(cur + k) ?? 0;
+      if (c === 0) break;
+      s += String.fromCharCode(c);
+    }
+    return s;
+  }
+
   evalCall(name: string, argExprs: Expr[], line: number): RuntimeVal {
     const intRet = (num: number): RuntimeVal => ({
       num,
@@ -1736,6 +1735,26 @@ class VirtualMachine {
       const fmt = vals[0]?.strVal ?? '';
       const text = this.formatPrintf(fmt, vals.slice(1));
       this.stdout += text;
+      return intRet(text.length);
+    }
+
+    if (name === 'sprintf' || name === 'snprintf') {
+      const vals = argExprs.map((a) => this.evalExpr(a));
+      const destAddr = Math.trunc(vals[0]?.num ?? 0);
+      if (destAddr === 0) {
+        throw new InterpreterError(`${name}() su puntatore NULL alla riga ${line}.`, 'memory', line);
+      }
+      const isSn = name === 'snprintf';
+      const maxLen = isSn ? Math.max(0, Math.trunc(vals[1]?.num ?? 0)) : 512;
+      const fmtIdx = isSn ? 2 : 1;
+      const fmt = vals[fmtIdx] ? this.readCString(vals[fmtIdx]) : '';
+      const text = this.formatPrintf(fmt, vals.slice(fmtIdx + 1));
+      const limit = isSn ? Math.max(0, maxLen - 1) : text.length;
+      const slice = text.slice(0, limit);
+      for (let k = 0; k < slice.length; k++) {
+        this.memory.set(destAddr + k, slice.charCodeAt(k));
+      }
+      this.memory.set(destAddr + slice.length, 0);
       return intRet(text.length);
     }
 
@@ -1822,8 +1841,8 @@ class VirtualMachine {
     if (name === 'fopen') {
       const fnVal = this.evalExpr(argExprs[0]);
       const modeVal = this.evalExpr(argExprs[1]);
-      const filename = fnVal.strVal ?? this.stringPool.get(fnVal.num) ?? 'output.dat';
-      const modeStr = (modeVal.strVal ?? 'r').trim();
+      const filename = this.readCString(fnVal) || 'output.dat';
+      const modeStr = (this.readCString(modeVal) || 'r').trim();
       const mode: 'r' | 'w' | 'a' = modeStr.startsWith('w')
         ? 'w'
         : modeStr.startsWith('a')

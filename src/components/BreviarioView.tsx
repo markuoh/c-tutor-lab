@@ -1,4 +1,4 @@
-import { BookMarked, Search, X } from 'lucide-react';
+import { BookMarked, Check, Copy, Download, FileText, Printer, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 interface ShortcutRow {
@@ -293,8 +293,277 @@ plt.show()`,
   },
 ];
 
-export function BreviarioContent({ compact = false }: { compact?: boolean }) {
+interface ExamSnippet {
+  id: string;
+  title: string;
+  category: string;
+  language: 'C' | 'Python';
+  whenToUse: string;
+  code: string;
+  keywords: string;
+}
+
+const PRINTABLE_SNIPPETS: ExamSnippet[] = [
+  {
+    id: 'kit-input',
+    title: '1. Funzione input() con puntatori e validazione do-while',
+    category: 'Input & Puntatori',
+    language: 'C',
+    whenToUse: 'Quando devi leggere parametri dal main verificando che rispettino i vincoli (es. N > 0, 0 < a < 1). Nota: dentro input NON mettere & davanti a N e a nella scanf!',
+    keywords: 'input puntatori scanf & * do while validazione parametri',
+    code: `void input(int *N, double *a) {
+    do {
+        printf("Inserisci N (>0) e a (0 < a < 1): ");
+        scanf("%d %lf", N, a);   // SENZA & perché N e a sono già indirizzi!
+    } while (*N <= 0 || *a <= 0.0 || *a >= 1.0); // * per leggere il valore!
+}
+// Chiamata nel main:
+// int N; double a;
+// input(&N, &a);`,
+  },
+  {
+    id: 'kit-media-std',
+    title: '2. Media, Varianza (1/N) e Deviazione Standard Campionaria (1/(N-1))',
+    category: 'Statistiche C',
+    language: 'C',
+    whenToUse: 'Restituisci la media con return e salva varianza o deviazione standard via puntatore. Richiede #include <math.h>.',
+    keywords: 'media varianza deviazione standard campionaria bessel sqrt math.h',
+    code: `#include <math.h>
+
+double calcolaStatistiche(const double v[], int n, double *varianzaPop, double *stdCamp) {
+    double somma = 0.0;
+    for (int i = 0; i < n; i++) {
+        somma += v[i];
+    }
+    double m = somma / n;
+
+    double scarti2 = 0.0;
+    for (int i = 0; i < n; i++) {
+        double d = v[i] - m;
+        scarti2 += d * d;
+    }
+    *varianzaPop = scarti2 / n;              // Varianza su N elementi
+    *stdCamp = (n > 1) ? sqrt(scarti2 / (n - 1)) : 0.0; // Std campionaria (N - 1)
+    return m;
+}
+// Chiamata: double var, std; double m = calcolaStatistiche(v, n, &var, &std);`,
+  },
+  {
+    id: 'kit-minmax',
+    title: '3. Minimo e Massimo di un vettore in un solo ciclo',
+    category: 'Array & Puntatori',
+    language: 'C',
+    whenToUse: 'Quando devi trovare estremi di misure sperimentali senza mai inizializzare a 0 (parti sempre da v[0]!).',
+    keywords: 'minimo massimo array vettore puntatori min max',
+    code: `void minMax(const double v[], int n, double *min, double *max) {
+    *min = v[0];
+    *max = v[0];
+    for (int i = 1; i < n; i++) {
+        if (v[i] < *min) *min = v[i];
+        if (v[i] > *max) *max = v[i];
+    }
+}
+// Chiamata: double mn, mx; minMax(v, n, &mn, &mx);`,
+  },
+  {
+    id: 'kit-scambia-matrice',
+    title: '4. Scambio di due variabili (scambia) e passaggio Matrice 2D',
+    category: 'Funzioni & Matrici 2D',
+    language: 'C',
+    whenToUse: 'Schema standard per scambiare due variabili con puntatori e per passare una matrice 2D (seconda dimensione fissa obbligatoria!).',
+    keywords: 'scambia swap puntatori matrice 2d colonne int m[][C]',
+    code: `void scambia(int *a, int *b) {
+    int tmp = *a;
+    *a = *b;
+    *b = tmp;
+}
+
+// Per matrici 2D, il numero di colonne (es. 3) va SEMPRE indicato:
+double sommaMatrice(int m[][3], int righe) {
+    double somma = 0.0;
+    for (int i = 0; i < righe; i++) {
+        for (int j = 0; j < 3; j++) {
+            somma += m[i][j];
+        }
+    }
+    return somma;
+}`,
+  },
+  {
+    id: 'kit-heap',
+    title: '5. Allocazione dinamica sicura: malloc, calloc, controllo NULL e free',
+    category: 'Memoria Dinamica',
+    language: 'C',
+    whenToUse: 'Usa malloc quando riempirai subito tutti gli elementi; usa calloc quando ti serve tutto già azzerato a 0 (es. somme cumulate o frequenze).',
+    keywords: 'malloc calloc sizeof NULL free stdlib.h heap dinamica',
+    code: `#include <stdlib.h>
+
+double *dati = (double *)malloc(N * sizeof(double));   // Non azzerato
+int *conteggi = (int *)calloc(K, sizeof(int));        // Tutto azzerato a 0
+
+if (dati == NULL || conteggi == NULL) {
+    printf("Errore allocazione memoria\\n");
+    free(dati);
+    free(conteggi);
+    return 1;
+}
+
+// ... usa dati[i] e conteggi[k] come normali array ...
+
+free(dati);
+free(conteggi);
+dati = NULL;
+conteggi = NULL;`,
+  },
+  {
+    id: 'kit-file-write',
+    title: '6. Scrittura file .dat a colonne + nome dinamico con sprintf',
+    category: 'File .dat (Scrittura)',
+    language: 'C',
+    whenToUse: 'Per salvare i dati della simulazione da plottare poi in Python. Se hai più strategie/parametri (es. s = 1..4), genera il nome con sprintf.',
+    keywords: 'fopen w fprintf fclose sprintf nome file dinamico .dat',
+    code: `char nomeFile[64];
+sprintf(nomeFile, "risultati-%d.dat", s); // es. "risultati-1.dat"
+
+FILE *fp = fopen(nomeFile, "w");
+if (fp == NULL) {
+    printf("Impossibile aprire il file %s\\n", nomeFile);
+    return 1;
+}
+
+for (int t = 0; t < T; t++) {
+    fprintf(fp, "%d %.6f %.6f\\n", t, media[t], var[t]);
+}
+
+fclose(fp); // Obbligatorio prima di chiudere il programma!`,
+  },
+  {
+    id: 'kit-file-read',
+    title: '7. Lettura file .dat di lunghezza ignota fino a EOF',
+    category: 'File .dat (Lettura)',
+    language: 'C',
+    whenToUse: 'Quando non sai quante righe ha il file di input: controlla sempre che fscanf legga esattamente il numero di colonne della riga (es. == 2), MAI while(!feof(fp)).',
+    keywords: 'fopen r fscanf EOF feof fclose lettura file righe ignote',
+    code: `FILE *fp = fopen("dati.dat", "r");
+if (fp == NULL) {
+    printf("File non trovato\\n");
+    return 1;
+}
+
+int id, nLetti = 0;
+double val, somma = 0.0;
+
+while (fscanf(fp, "%d %lf", &id, &val) == 2) {
+    somma += val;
+    nLetti++;
+}
+fclose(fp);
+
+double media = (nLetti > 0) ? somma / nLetti : 0.0;`,
+  },
+  {
+    id: 'kit-istogramma',
+    title: '8. Conteggio frequenze / Istogramma in K classi',
+    category: 'Istogrammi & Simulazioni',
+    language: 'C',
+    whenToUse: 'Per distribuire misure continue in [min, max) dentro K classi larghe dx = (max - min) / K, controllando sempre i bordi 0 <= bin < K.',
+    keywords: 'istogramma classi bin frequenze calloc normalizzazione densita',
+    code: `int K = 20;
+double minVal = 0.0, maxVal = 10.0;
+double dx = (maxVal - minVal) / K;
+int *hist = (int *)calloc(K, sizeof(int));
+if (hist == NULL) return 1;
+
+// Per ogni misura x generata/letta:
+int bin = (int)((x - minVal) / dx);
+if (bin >= 0 && bin < K) {
+    hist[bin]++;
+}
+
+// Stampa su file (centro classe e frequenza normalizzata):
+for (int k = 0; k < K; k++) {
+    double centro = minVal + (k + 0.5) * dx;
+    double freqNorm = (double)hist[k] / N;
+    fprintf(fp, "%.4f %.6f\\n", centro, freqNorm);
+}
+free(hist);`,
+  },
+  {
+    id: 'kit-rand',
+    title: '9. Ricette pronte per numeri casuali rand() e srand()',
+    category: 'Numeri Casuali',
+    language: 'C',
+    whenToUse: 'Chiama srand(time(NULL)) UNA sola volta all’inizio del main (#include <stdlib.h> e <time.h>). Usa sempre il cast (double)!',
+    keywords: 'rand srand time null RAND_MAX probabilita intervallo -D +D continuo',
+    code: `#include <stdlib.h>
+#include <time.h>
+
+// Nel main, UNA sola volta:
+srand(time(NULL));
+
+// 1) Reale uniforme in [0.0, 1.0]:
+double u = (double)rand() / RAND_MAX;
+
+// 2) Evento con probabilità p (es. 0.35):
+if ((double)rand() / RAND_MAX < p) { /* succede */ }
+
+// 3) Intero uniforme tra A e B inclusi (es. 0..36 -> rand() % 37):
+int dado = 1 + rand() % 6;
+
+// 4) Reale uniforme in [-D, +D] (spostamento casuale simmetrico):
+double delta = -D + 2.0 * D * ((double)rand() / RAND_MAX);`,
+  },
+  {
+    id: 'kit-python',
+    title: '10. Template Python: np.loadtxt + plt.subplots + savefig prima di show()',
+    category: 'Python & Matplotlib',
+    language: 'Python',
+    whenToUse: 'Modello completo pronto da adattare ai file .dat generati in C. Ricorda: savefig() va SEMPRE chiamato prima di plt.show().',
+    keywords: 'python numpy matplotlib np.loadtxt unpack subplots axes bar plot savefig show pdf',
+    code: `import numpy as np
+import matplotlib.pyplot as plt
+
+# 1. Carica file a colonne (unpack=True separa ogni colonna in un array)
+t, media, var = np.loadtxt("risultati.dat", unpack=True)
+
+# 2. Crea figura con 2 grafici affiancati (se 1 solo: fig, ax = plt.subplots())
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+
+axes[0].plot(t, media, color="tab:blue", lw=1.8, label="Media")
+axes[0].set_title("Andamento temporale")
+axes[0].set_xlabel("Tempo t")
+axes[0].set_ylabel("Media")
+axes[0].grid(True, alpha=0.3)
+axes[0].legend()
+
+axes[1].bar(t, var, width=0.8, color="tab:orange", alpha=0.85)
+axes[1].set_title("Varianza / Distribuzione")
+axes[1].set_xlabel("Tempo t")
+axes[1].grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig("grafico.pdf")   # Prima di show()!
+plt.show()`,
+  },
+];
+
+export function BreviarioContent({
+  compact = false,
+  activeTab: controlledTab,
+  onTabChange,
+}: {
+  compact?: boolean;
+  activeTab?: 'rules' | 'kit';
+  onTabChange?: (tab: 'rules' | 'kit') => void;
+}) {
+  const [internalTab, setInternalTab] = useState<'rules' | 'kit'>('rules');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: 'rules' | 'kit') => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
   const [query, setQuery] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const filteredSections = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -314,17 +583,71 @@ export function BreviarioContent({ compact = false }: { compact?: boolean }) {
     });
   }, [query]);
 
+  const filteredSnippets = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return PRINTABLE_SNIPPETS;
+    return PRINTABLE_SNIPPETS.filter((s) =>
+      `${s.title} ${s.category} ${s.language} ${s.whenToUse} ${s.keywords} ${s.code}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [query]);
+
+  const handleCopySnippet = async (id: string, code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedId(id);
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === id ? null : prev));
+      }, 1800);
+    } catch {
+      // Clipboard fallback not strictly required
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {/* Sub-navigation between Rules and Printable Exam Kit */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#232E42] pb-3 print:hidden">
+        <button
+          type="button"
+          onClick={() => setActiveTab('rules')}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'rules'
+              ? 'bg-sky-500 text-slate-950'
+              : 'border border-[#232E42] bg-[#131A26] text-slate-300 hover:text-white'
+          }`}
+        >
+          <BookMarked className="h-3.5 w-3.5" />
+          <span>Regole &amp; Scorciatoie (*, &amp;, array)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('kit')}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'kit'
+              ? 'bg-emerald-500 text-slate-950'
+              : 'border border-[#232E42] bg-[#131A26] text-slate-300 hover:text-white'
+          }`}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          <span>Kit Stampabile Esame (Funzioni Standard)</span>
+        </button>
+      </div>
+
       {/* Search + Quick Jump */}
-      <div className="space-y-3">
+      <div className="space-y-3 print:hidden">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cerca subito una regola o simbolo (es. scanf, *p, &N, malloc, subplots, rand, sprintf)..."
+            placeholder={
+              activeTab === 'rules'
+                ? 'Cerca subito una regola o simbolo (es. scanf, *p, &N, malloc, subplots, rand, sprintf)...'
+                : 'Cerca una funzione standard (es. media, std, fopen, fscanf, istogramma, rand, python)...'
+            }
             className="w-full rounded-xl border border-[#232E42] bg-[#0B0F17] py-2.5 pl-10 pr-10 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
           />
           {query && (
@@ -339,7 +662,7 @@ export function BreviarioContent({ compact = false }: { compact?: boolean }) {
           )}
         </div>
 
-        {!compact && !query && (
+        {!compact && !query && activeTab === 'rules' && (
           <div className="flex flex-wrap gap-2">
             {BREVIARIO_SECTIONS.map((sec) => (
               <a
@@ -360,7 +683,60 @@ export function BreviarioContent({ compact = false }: { compact?: boolean }) {
         )}
       </div>
 
-      {filteredSections.length === 0 ? (
+      {activeTab === 'kit' ? (
+        filteredSnippets.length === 0 ? (
+          <div className="rounded-xl border border-[#232E42] bg-[#131A26] p-8 text-center text-sm text-slate-400">
+            Nessun blocco trovato per &ldquo;{query}&rdquo;. Prova con <span className="font-mono text-emerald-300">media</span>, <span className="font-mono text-emerald-300">fopen</span>, <span className="font-mono text-emerald-300">rand</span> o <span className="font-mono text-emerald-300">python</span>.
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {filteredSnippets.map((snip) => (
+              <section
+                key={snip.id}
+                className="print-avoid-break rounded-xl border border-[#232E42] bg-[#131A26] p-5 space-y-3 print:border-slate-300 print:bg-white print:p-3.5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-xs font-medium text-emerald-400 print:text-slate-700">
+                      <span className="font-mono">{snip.language}</span>
+                      <span>·</span>
+                      <span>{snip.category}</span>
+                    </div>
+                    <h2 className="font-display text-base sm:text-lg font-bold text-slate-50 print:text-slate-900">
+                      {snip.title}
+                    </h2>
+                    <p className="text-xs text-slate-300 leading-relaxed print:text-slate-700">
+                      {snip.whenToUse}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopySnippet(snip.id, snip.code)}
+                    className="print:hidden inline-flex items-center gap-1.5 rounded-lg border border-[#2A374E] bg-[#0B0F17] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer shrink-0"
+                  >
+                    {copiedId === snip.id ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span className="text-emerald-300">Copiato</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Copia</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <pre className="rounded-lg border border-[#232E42] bg-[#0B0F17] p-4 font-mono text-xs text-slate-100 overflow-x-auto leading-relaxed print:border-slate-300 print:bg-slate-50 print:text-slate-900 print:p-3">
+                  {snip.code}
+                </pre>
+              </section>
+            ))}
+          </div>
+        )
+      ) : filteredSections.length === 0 ? (
         <div className="rounded-xl border border-[#232E42] bg-[#131A26] p-8 text-center text-sm text-slate-400">
           Nessuna voce trovata per &ldquo;{query}&rdquo;. Prova con parole come <span className="font-mono text-sky-300">scanf</span>, <span className="font-mono text-sky-300">malloc</span>, <span className="font-mono text-sky-300">puntatori</span> o <span className="font-mono text-sky-300">fopen</span>.
         </div>
@@ -370,14 +746,14 @@ export function BreviarioContent({ compact = false }: { compact?: boolean }) {
             <section
               key={sec.id}
               id={`breviario-${sec.id}`}
-              className="rounded-xl border border-[#232E42] bg-[#131A26] p-5 sm:p-6 space-y-4 scroll-mt-20"
+              className="print-avoid-break rounded-xl border border-[#232E42] bg-[#131A26] p-5 sm:p-6 space-y-4 scroll-mt-20 print:border-slate-300 print:bg-white"
             >
               <div className="space-y-1">
-                <div className="text-xs font-medium text-sky-400">{sec.badgeText}</div>
-                <h2 className="font-display text-lg sm:text-xl font-bold text-slate-50">
+                <div className="text-xs font-medium text-sky-400 print:text-slate-700">{sec.badgeText}</div>
+                <h2 className="font-display text-lg sm:text-xl font-bold text-slate-50 print:text-slate-900">
                   {sec.title}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed print:text-slate-700">
                   {sec.subtitle}
                 </p>
               </div>
@@ -387,37 +763,37 @@ export function BreviarioContent({ compact = false }: { compact?: boolean }) {
                   {sec.rules.map((r, i) => (
                     <div
                       key={i}
-                      className="rounded-lg border border-[#232E42] bg-[#0D121C] p-3.5 space-y-1.5"
+                      className="rounded-lg border border-[#232E42] bg-[#0D121C] p-3.5 space-y-1.5 print:border-slate-300 print:bg-slate-50"
                     >
-                      <div className="font-mono text-xs font-semibold text-sky-300">
+                      <div className="font-mono text-xs font-semibold text-sky-300 print:text-slate-900">
                         {r.title}
                       </div>
-                      <p className="text-xs text-slate-300 leading-relaxed">{r.detail}</p>
+                      <p className="text-xs text-slate-300 leading-relaxed print:text-slate-700">{r.detail}</p>
                     </div>
                   ))}
                 </div>
               )}
 
               {sec.rows && (
-                <div className="overflow-x-auto rounded-lg border border-[#232E42] bg-[#0D121C]">
+                <div className="overflow-x-auto rounded-lg border border-[#232E42] bg-[#0D121C] print:border-slate-300 print:bg-white">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#232E42] bg-[#0B0F17] text-slate-400">
+                    <thead className="border-b border-[#232E42] bg-[#0B0F17] text-slate-400 print:border-slate-300 print:bg-slate-100 print:text-slate-800">
                       <tr>
                         <th className="px-4 py-2.5 font-medium">Sintassi / Regola</th>
                         <th className="px-4 py-2.5 font-medium">Cosa fa / Quando usarla</th>
                         <th className="px-4 py-2.5 font-medium">Esempio rapido</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E293B]">
+                    <tbody className="divide-y divide-[#1E293B] print:divide-slate-200">
                       {sec.rows.map((row, idx) => (
                         <tr key={idx} className="align-top">
-                          <td className="px-4 py-3 font-mono text-sky-300 whitespace-nowrap">
+                          <td className="px-4 py-3 font-mono text-sky-300 whitespace-nowrap print:text-slate-900">
                             {row.syntax}
                           </td>
-                          <td className="px-4 py-3 text-slate-300 leading-relaxed min-w-[220px]">
+                          <td className="px-4 py-3 text-slate-300 leading-relaxed min-w-[220px] print:text-slate-800">
                             {row.meaning}
                           </td>
-                          <td className="px-4 py-3 font-mono text-emerald-300 whitespace-pre-wrap min-w-[200px]">
+                          <td className="px-4 py-3 font-mono text-emerald-300 whitespace-pre-wrap min-w-[200px] print:text-slate-900">
                             {row.example}
                           </td>
                         </tr>
@@ -430,9 +806,9 @@ export function BreviarioContent({ compact = false }: { compact?: boolean }) {
               {sec.code && (
                 <div className="space-y-1.5">
                   {sec.codeTitle && (
-                    <div className="text-xs font-semibold text-slate-200">{sec.codeTitle}</div>
+                    <div className="text-xs font-semibold text-slate-200 print:text-slate-900">{sec.codeTitle}</div>
                   )}
-                  <pre className="rounded-lg border border-[#232E42] bg-[#0B0F17] p-4 font-mono text-xs text-slate-200 overflow-x-auto leading-relaxed">
+                  <pre className="rounded-lg border border-[#232E42] bg-[#0B0F17] p-4 font-mono text-xs text-slate-200 overflow-x-auto leading-relaxed print:border-slate-300 print:bg-slate-50 print:text-slate-900">
                     {sec.code}
                   </pre>
                 </div>
@@ -446,25 +822,82 @@ export function BreviarioContent({ compact = false }: { compact?: boolean }) {
 }
 
 export function BreviarioView() {
+  const [activeTab, setActiveTab] = useState<'rules' | 'kit'>('rules');
+
+  const handleDownloadKit = () => {
+    const content = [
+      'C TUTOR LAB - KIT STAMPABILE PER L\'ESAME (FUNZIONI STANDARD C & PYTHON)',
+      '========================================================================',
+      '',
+      ...PRINTABLE_SNIPPETS.flatMap((s) => [
+        `=== ${s.title} [${s.language}] ===`,
+        `Quando usarlo: ${s.whenToUse}`,
+        '',
+        s.code,
+        '',
+        '------------------------------------------------------------------------',
+        '',
+      ]),
+    ].join('\n');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'kit_funzioni_standard_esame.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrint = () => {
+    setActiveTab('kit');
+    window.setTimeout(() => {
+      window.print();
+    }, 80);
+  };
+
   return (
     <main className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      <header className="space-y-2">
-        <div className="flex items-center gap-2 text-xs font-medium text-sky-400">
-          <BookMarked className="h-4 w-4" />
-          <span>Prontuario tascabile C &amp; Python</span>
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#1E293B] pb-5 print:border-slate-300 print:pb-3">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-medium text-sky-400 print:text-slate-700">
+            <BookMarked className="h-4 w-4" />
+            <span>Prontuario tascabile &amp; Funzioni Standard d&apos;Esame</span>
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-50 print:text-slate-900">
+            {activeTab === 'kit'
+              ? 'Kit Stampabile Esame — Funzioni Standard C & Python'
+              : 'Breviario — Tutte le scorciatoie da tenere sotto mano'}
+          </h1>
+          <p className="text-sm text-slate-300 leading-relaxed max-w-3xl print:text-slate-700">
+            {activeTab === 'kit'
+              ? 'Funzioni generiche e riutilizzabili (input con puntatori, media/std, malloc/calloc/free, file .dat, istogrammi, rand e Matplotlib) pronte da stampare e portare con te all’esame.'
+              : 'Puntatori *, indirizzi &, chiamate di funzioni, malloc/calloc/free, array, file .dat e grafici Python in un’unica pagina di consultazione rapida.'}
+          </p>
         </div>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-50">
-          Breviario — Tutte le scorciatoie da tenere sotto mano
-        </h1>
-        <p className="text-sm text-slate-300 leading-relaxed max-w-3xl">
-          Puntatori <code className="font-mono text-sky-300">*</code>, indirizzi{' '}
-          <code className="font-mono text-sky-300">&amp;</code>, chiamate di funzioni,{' '}
-          <code className="font-mono text-sky-300">malloc/calloc/free</code>, array, file{' '}
-          <code className="font-mono text-sky-300">.dat</code> e grafici Python in un’unica pagina di consultazione rapida.
-        </p>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 print:hidden">
+          <button
+            type="button"
+            onClick={handleDownloadKit}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A374E] bg-[#131A26] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-sky-400 hover:text-white transition-colors cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5 text-sky-400" />
+            <span>Scarica Kit (.txt)</span>
+          </button>
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Stampa Kit / Salva PDF</span>
+          </button>
+        </div>
       </header>
 
-      <BreviarioContent />
+      <BreviarioContent activeTab={activeTab} onTabChange={setActiveTab} />
     </main>
   );
 }

@@ -39,7 +39,7 @@ export function TopBar({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#232E42] bg-[#0B0F17]/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-[#232E42] bg-[#0B0F17]/95 backdrop-blur-sm print:hidden">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
         {/* Zone 1: Single text element wordmark */}
         <button
