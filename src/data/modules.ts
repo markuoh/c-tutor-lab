@@ -63,6 +63,34 @@ int main(void) {
         'Scrivere = (assegnazione) al posto di == (confronto) dentro if(...).',
         'Dimenticare return risultato; in una funzione non void.',
       ],
+      extraSections: [
+        {
+          title: 'Perché il compilatore dice "variabile dichiarata ma non usata" anche se l’hai scritta?',
+          content:
+            'Questo errore (o warning) succede quasi sempre per uno di questi tre motivi quando si scrivono le prime funzioni:\n1) Hai dichiarato nel main una variabile (es. int N;) e poi DENTRO la funzione hai scritto un’altra dichiarazione int N; invece di usare il parametro ricevuto.\n2) Hai definito la funzione e nel main hai scritto di nuovo il tipo davanti alla chiamata (es. void passo(x, N); invece di passo(x, N);): quella riga diventa una dichiarazione inutile e la funzione non viene chiamata!\n3) Hai scritto solo il calcolo ma non hai salvato o stampato il valore restituito (es. doppio(n); senza ris = doppio(n);).',
+          code: `// SBAGLIATO nel main:
+int N = 10;
+void calcola(N);    // <-- NON chiama la funzione! È una firma sbagliata!
+
+// CORRETTO:
+int N = 10;
+calcola(N);         // <-- chiamata vera: nessun tipo davanti al nome!`,
+        },
+        {
+          title: 'Ordine delle funzioni e prototipi',
+          content:
+            'In C il compilatore legge il file dall’alto verso il basso. Se il main chiama input(...) o passo(...) ma quelle funzioni sono scritte SOTTO al main senza un prototipo in cima, il compilatore si blocca o interpreta male i tipi.\nRegola pratica per l’esame: scrivi SEMPRE tutte le funzioni sopra al main, oppure metti i loro prototipi (le sole intestazioni chiuse da ;) subito dopo gli #include.',
+          code: `#include <stdio.h>
+
+// Prototipi in cima (terminano con ;)
+void input(int *N, double *a);
+double media(int *x, int N, double *varianza);
+
+int main(void) {
+    ...
+}`,
+        },
+      ],
     },
   },
   {
@@ -121,6 +149,28 @@ int main(void) {
         'Mettere un punto e virgola subito dopo for(...) o while(...); creando un ciclo vuoto.',
         'Dimenticare di aggiornare la variabile di controllo dentro while (ciclo infinito).',
         'Scrivere i < N quando serviva i <= N (o viceversa).',
+      ],
+      extraSections: [
+        {
+          title: 'Validazione dell’input con do-while (come nei compiti di laboratorio)',
+          content:
+            'Quando la traccia chiede di controllare che i parametri siano validi (es. N > 0, L > 2*R, 0 < a < 1), metti un ciclo do { ... } while (...); con la condizione OPPOSTA a quella valida: finché il numero è sbagliato, lo richiede.',
+          code: `do {
+    printf("Inserisci N (> 0) e a (0 < a < 1): ");
+    scanf("%d %lf", N, a);
+} while (*N <= 0 || *a <= 0.0 || *a >= 1.0);`,
+        },
+        {
+          title: 'Cicli while con doppia condizione (tempo massimo o fine partita)',
+          content:
+            'Nelle simulazioni (come Roulette o camminatori) spesso il ciclo si ferma appena scade il tempo t < T OPPURE si esaurisce il capitale *K > 0. Usa && tra le due condizioni e ricorda di fare t++ a ogni giro.',
+          code: `int t = 0;
+while (K > 0 && t < T) {
+    g = turno(&K, s, t, g);
+    c[t] += K;
+    t++;
+}`,
+        },
       ],
     },
   },
@@ -181,6 +231,28 @@ int main(void) {
         'Scrivere printf("%d", v) provando a stampare tutto l’array senza ciclo.',
         'Passare una matrice a una funzione dimenticando di specificare il numero di colonne (int m[][3]).',
       ],
+      extraSections: [
+        {
+          title: 'Coordinate fisiche [-L, +L] vs indici C [0 .. 2L]',
+          content:
+            'In C gli indici di un array partono SEMPRE da 0: non esistono d[-3] o d[-1] (causano crash / segmentation fault!).\nSe un problema modella posizioni su un segmento di lunghezza 2L (es. camminatori su 2L + 1 caselle), hai due strade pulite:\n• O fai partire x[i] = L e limiti gli spostamenti tra 0 e 2*L, così usi direttamente d[x[i]]++.\n• Oppure se x[i] varia tra -L e +L, accedi sempre con lo spostamento (offset): d[x[i] + L]++.',
+          code: `// Esempio: vettore d lungo 2*L + 1 (indici da 0 a 2*L)
+for (int i = 0; i < 2 * L + 1; i++) {
+    d[i] = 0; // azzeramento obbligatorio prima di contare!
+}
+for (int i = 0; i < N; i++) {
+    d[x[i]]++; // valido se 0 <= x[i] <= 2*L
+}`,
+        },
+        {
+          title: 'Controllo ai bordi prima di aggiornare una posizione',
+          content:
+            'Quando un oggetto non deve uscire dal bordo (0 oppure 2*L), controlla la condizione PRIMA di incrementare o decrementare la cella.',
+          code: `if (x[i] > 0 && x[i] < 2 * L) {
+    // si muove solo se non ha già toccato i bordi 0 o 2*L
+}`,
+        },
+      ],
     },
   },
   {
@@ -238,6 +310,45 @@ int main(void) {
         'Dereferenziare un puntatore non inizializzato o uguale a NULL (*p = 5 senza aver fatto p = &x).',
         'Confondere int *p = &x (dichiarazione: p riceve l’indirizzo) con *p = 5 (uso: la cella puntata riceve 5).',
         'Scambiare solo le copie locali dentro void scambia(int a, int b) invece di usare int *a, int *b.',
+      ],
+      extraSections: [
+        {
+          title: 'La funzione input(...) con puntatori: regola su & e * dentro scanf',
+          content:
+            'Quasi tutte le tracce del laboratorio iniziano chiedendo una funzione input che modifica più variabili del main usando i puntatori.\nAttenzione alla trappola numero 1: dentro void input(int *N, double *a), i parametri N e a SONO GIÀ INDIRIZZI!\nQuindi dentro scanf NON devi scrivere &N ma direttamente N! E se vuoi controllare il valore inserito dentro while o if, devi scrivere *N e *a.',
+          code: `void input(int *N, int *L, int *T, double *a, double *b) {
+    do {
+        printf("Inserisci N, L, T, a, b: ");
+        // N, L, T, a, b sono già puntatori -> NIENTE & qui!
+        scanf("%d %d %d %lf %lf", N, L, T, a, b);
+    } while (*N <= 0 || *L <= 0 || *T <= 0 || *a <= 0 || *a >= 1 || *b <= 0 || *b >= 1);
+}
+
+int main(void) {
+    int N, L, T;
+    double a, b;
+    input(&N, &L, &T, &a, &b); // nel main invece SERVE & per passare gli indirizzi!
+}`,
+        },
+        {
+          title: 'Funzioni che modificano un puntatore E restituiscono un valore',
+          content:
+            'In C una funzione con return restituisce un solo valore. Se deve calcolare DUE cose (es. media e varianza) oppure aggiornare uno stato e restituire un esito (es. turno della roulette o tiro al bersaglio), restituisci il primo risultato con return e scrivi il secondo dentro un parametro puntatore!',
+          code: `// Restituisce la media con return e scrive la varianza in *var
+double calcolaMedia(int *x, int N, double *var) {
+    double s = 0.0;
+    for (int i = 0; i < N; i++) s += x[i];
+    double m = s / N;
+
+    double sq = 0.0;
+    for (int i = 0; i < N; i++) sq += (x[i] - m) * (x[i] - m);
+    *var = sq / N;                 // scrive direttamente nella variabile del main
+    return m;
+}
+// Chiamata nel main:
+// double m, v;
+// m = calcolaMedia(x, N, &v);`,
+        },
       ],
     },
   },
@@ -299,6 +410,28 @@ int main(void) {
         'Chiamare malloc prima di aver letto N da input.',
         'Dimenticare #include <stdlib.h> o dimenticare free(p).',
       ],
+      extraSections: [
+        {
+          title: 'malloc vs calloc nei laboratori (istogrammi e serie temporali)',
+          content:
+            'Quando prepari un vettore che verrà subito riempito elemento per elemento (es. le posizioni iniziali x[i] = L dei camminatori), usa malloc(N * sizeof(int)).\nQuando invece allochi un vettore di accumulatori o frequenze da incrementare con += o ++ (es. la distribuzione d di 2L + 1 celle oppure il capitale medio c[t] su T turni), usa calloc(2 * L + 1, sizeof(int)): azzera subito tutte le celle a 0 risparmiandoti il ciclo iniziale.',
+          code: `int *x = (int *)malloc(N * sizeof(int));
+int *d = (int *)calloc(2 * L + 1, sizeof(int));
+if (x == NULL || d == NULL) return 1;
+
+for (int i = 0; i < N; i++) x[i] = L; // inizializza le posizioni
+// d è già tutto a 0 grazie a calloc!`,
+        },
+        {
+          title: 'Passare un array dinamico a una funzione',
+          content:
+            'Una volta allocato int *x = malloc(...); nel main, lo passi a qualsiasi funzione esattamente come un array statico: la funzione dichiara int *x (oppure int x[]) e non usa malloc al proprio interno, a meno che non sia proprio una funzione costruttrice.',
+          code: `void passo(int *x, int N, int L, double a, double b) { ... }
+
+// Nel main:
+passo(x, N, L, a, b); // x è già l'indirizzo iniziale del blocco Heap: niente &x!`,
+        },
+      ],
     },
   },
   {
@@ -359,6 +492,33 @@ int main(void) {
         'Dimenticare il controllo fp == NULL prima di chiamare fscanf o fprintf.',
         'Dimenticare fclose(fp) prima del return.',
       ],
+      extraSections: [
+        {
+          title: 'Nomi di file dinamici con sprintf (es. roulette-1.dat, roulette-2.dat)',
+          content:
+            'Se devi creare più file con nomi che cambiano in base a un parametro (es. la strategia s), dichiara una stringa char filename[64]; e costruisci il nome con sprintf(filename, "roulette-%d.dat", s); (con la virgola dopo filename!). Poi passa filename a fopen.',
+          code: `char filename[64];
+sprintf(filename, "roulette-%d.dat", s);
+FILE *fp = fopen(filename, "w");
+if (fp == NULL) return 1;
+for (int t = 0; t < T; t++) {
+    fprintf(fp, "%d %.3f\\n", t, (double)c[t] / R);
+}
+fclose(fp);`,
+        },
+        {
+          title: 'Scrivere file a più colonne per Python (np.loadtxt)',
+          content:
+            'Ogni riga scritta con fprintf deve avere lo stesso numero di colonne separate da spazio e terminate da \\n. Ad esempio nel programma Camminatori scrivi tempo, media e varianza su una riga per ogni passo t, e in un secondo file (con un secondo puntatore FILE *fp2) scrivi posizione e probabilità.',
+          code: `FILE *fp1 = fopen("camminatori.dat", "w");
+if (fp1 == NULL) return 1;
+for (int t = 0; t < T; t++) {
+    // ... simula e calcola m, var ...
+    fprintf(fp1, "%d %f %f\\n", t, m, var);
+}
+fclose(fp1);`,
+        },
+      ],
     },
   },
   {
@@ -413,6 +573,27 @@ plt.show()`,
         'Scrivere true o false minuscoli al posto di True e False.',
         'Chiamare plt.savefig() dopo plt.show() (genera PDF vuoto).',
         'Usare ^ al posto di ** per le potenze in Python (es. x**2).',
+      ],
+      extraSections: [
+        {
+          title: 'Più grafici affiancati con plt.subplots(1, N)',
+          content:
+            'Nei fogli del laboratorio il professore usa spesso fig, axes = plt.subplots(1, 3, figsize=(15, 4.5)) per mettere più pannelli nella stessa figura.\nCon più pannelli, i comandi sui singoli riquadri cambiano prefisso: axes[0].plot(...), axes[0].set_title(...), axes[0].set_xlabel(...), axes[0].set_ylabel(...), axes[0].grid(True).\nSe invece hai un solo pannello (fig, axes = plt.subplots()), scrivi direttamente axes.plot(...) senza [0].',
+          code: `t, xm, var = np.loadtxt("camminatori.dat", unpack=True)
+pos, prob = np.loadtxt("camminatori-distr.dat", unpack=True)
+
+fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+axes[0].plot(t, xm, color="tab:blue")
+axes[0].set_title("Posizione media")
+axes[1].plot(t, var, color="tab:orange")
+axes[1].set_title("Varianza")
+axes[2].bar(pos, prob, width=1.0, color="tab:green")
+axes[2].set_title("Distribuzione finale")
+
+plt.tight_layout()
+plt.savefig("riassunto.pdf")
+plt.show()`,
+        },
       ],
     },
   },
@@ -480,6 +661,28 @@ int main(void) {
         'Scrivere rand() / RAND_MAX senza il cast (double), ottenendo sempre 0.',
         'Scrivere hist[bin]++ senza verificare che bin sia davvero dentro [0, K-1].',
       ],
+      extraSections: [
+        {
+          title: 'Ricette pronte per numeri casuali (probabilità, interi, intervalli [-D, D])',
+          content:
+            'In quasi tutte le simulazioni servono tre tipi di estrazione casuale (ricorda #include <stdlib.h> e #include <time.h>, e chiama srand(time(NULL)); una volta sola all’inizio del main):\n1) Evento con probabilità p (tra 0 e 1): genera double u = (double)rand() / RAND_MAX; e controlla if (u < p).\n2) Intero tra 0 e 36 (es. Roulette): rand() % 37.\n3) Numero reale nell’intervallo [-D, +D] (es. salto del bersaglio): -D + 2.0 * D * ((double)rand() / RAND_MAX).',
+          code: `// 1. Probabilità "a" di restare fermo, "1-a" di muoversi
+double u = (double)rand() / RAND_MAX;
+if (u >= a) {
+    double v = (double)rand() / RAND_MAX;
+    if (v < b) pos++;
+    else       pos--;
+}
+
+// 2. Spostamento casuale continuo in [-D, D]
+double dx = -D + 2.0 * D * ((double)rand() / RAND_MAX);`,
+        },
+        {
+          title: 'Varianza della distribuzione (1/N) vs deviazione standard campionaria (1/(N-1))',
+          content:
+            'Fai attenzione a cosa chiede la traccia:\n• Se chiede la varianza istantanea di N particelle simulate (es. Camminatori: sum((x[i] - x_medio)^2) / N), dividi per N.\n• Se chiede la deviazione standard campionaria sperimentale su un campione di N misure reali, applica la correzione di Bessel dividendo per (N - 1) e poi fai sqrt(...).',
+        },
+      ],
     },
   },
   {
@@ -532,6 +735,13 @@ int main(void) {
         'Scalare la massa *m PRIMA di calcolare l’accelerazione a = F / (*m) - 9.81.',
         'Dimenticare * davanti a y, v o m dentro aggiornaRazzo.',
         'Dimenticare il controllo NULL dopo malloc o dimenticare free(quote) alla fine.',
+      ],
+      extraSections: [
+        {
+          title: 'Checklist anti-blocco per ogni programma complesso di laboratorio',
+          content:
+            'Prima di compilare una traccia lunga (Camminatori, Roulette, Bersaglio, Razzo), controlla questi 6 punti nell’ordine:\n1. Prototipi scritti in cima (o funzioni tutte sopra al main).\n2. Variabili dichiarate nel main passate con & solo alle funzioni che devono modificarle (es. input(&N, ...)).\n3. Dentro le funzioni con puntatori: MAI ridichiarare variabili locali con lo stesso nome dei parametri e mai mettere & dentro scanf su un puntatore.\n4. Se usi malloc/calloc, controlla sempre == NULL e verifica che tutti gli indici restino tra 0 e dimensione - 1.\n5. Se usi rand(), metti srand(time(NULL)) una sola volta nel main e usa (double)rand() / RAND_MAX.\n6. Apri il file con fopen, controlla NULL, scrivi le colonne richieste con fprintf e chiudi sempre con fclose.',
+        },
       ],
     },
   },

@@ -926,7 +926,11 @@ export function ExerciseWorkspace({
           </section>
 
           {/* Evaluation Console & Feedback */}
-          {evaluation && (
+          {evaluation && (() => {
+            const isFormatOnly =
+              !evaluation.passed &&
+              evaluation.errorCategory === 'Quasi ci siamo (formattazione)';
+            return (
             <motion.section
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -934,6 +938,8 @@ export function ExerciseWorkspace({
               className={`rounded-xl border p-5 space-y-4 ${
                 evaluation.passed
                   ? 'border-emerald-500/40 bg-[#0F1E1C]'
+                  : isFormatOnly
+                  ? 'border-amber-500/40 bg-[#1B1710]'
                   : 'border-rose-500/40 bg-[#1D1218]'
               }`}
             >
@@ -941,6 +947,8 @@ export function ExerciseWorkspace({
                 <div className="flex items-start gap-3">
                   {evaluation.passed ? (
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+                  ) : isFormatOnly ? (
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
                   ) : (
                     <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
                   )}
@@ -948,7 +956,11 @@ export function ExerciseWorkspace({
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span
                         className={`font-semibold ${
-                          evaluation.passed ? 'text-emerald-300' : 'text-rose-300'
+                          evaluation.passed
+                            ? 'text-emerald-300'
+                            : isFormatOnly
+                            ? 'text-amber-300'
+                            : 'text-rose-300'
                         }`}
                       >
                         {evaluation.passed
@@ -962,7 +974,7 @@ export function ExerciseWorkspace({
                         {evaluation.engineLabel}
                       </span>
                     </div>
-                    <p className="text-sm text-slate-100">{evaluation.summary}</p>
+                    <p className="text-sm text-slate-100 leading-relaxed">{evaluation.summary}</p>
                     {evaluation.feedbackDetail && (
                       <p className="text-xs text-amber-300 flex items-center gap-1.5 pt-1">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -1076,7 +1088,8 @@ export function ExerciseWorkspace({
                   </div>
                 )}
             </motion.section>
-          )}
+            );
+          })()}
         </div>
       </div>
     </main>

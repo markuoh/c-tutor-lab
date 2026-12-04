@@ -1964,6 +1964,14 @@ class VirtualMachine {
       return this.callUserFunc(userFn, args, line) ?? intRet(0);
     }
 
+    if (name === 'print') {
+      throw new InterpreterError(
+        "Ehi, guarda che in C si usa 'printf', non 'print'! print esiste in Python, ma in C per stampare devi scrivere printf(...).",
+        'compile',
+        line
+      );
+    }
+
     throw new InterpreterError(
       `Funzione '${name}' non definita o non supportata nella sandbox locale (usa GCC Online o Geany).`,
       'unsupported',

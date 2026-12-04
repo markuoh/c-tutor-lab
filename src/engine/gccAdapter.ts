@@ -163,17 +163,34 @@ interface GodboltExecResponse {
   };
 }
 
+export function cleanGccOutput(raw: string): string {
+  if (!raw) return '';
+  return raw
+    // Strip ANSI escape codes (both real ESC \x1b[...] and stripped bracket artifacts like [01m[K)
+    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+    .replace(/\[(?:[0-9]{1,2}(?:;[0-9]{1,2})*)?m\[K/g, '')
+    .replace(/\[[0-9]{1,2}(?:;[0-9]{1,2})*m/g, '')
+    .replace(/\[m(?=\s|$|['":\]])/g, '')
+    .replace(/(-W[A-Za-z0-9-]+)\[K/g, '$1')
+    .replace(/<source>:(\d+):(\d+):/g, 'Riga $1 (col. $2):')
+    .replace(/<source>:(\d+):/g, 'Riga $1:')
+    .replace(/<source>:/g, 'Nel tuo codice:')
+    .trim();
+}
+
 function parseGodboltResponse(data: GodboltExecResponse): RemoteCompileResult {
   const buildCode = data.buildResult?.code ?? data.code ?? 0;
   const compilerStderr = joinTextLines(data.buildResult?.stderr ?? data.stderr);
   const compilerStdout = joinTextLines(data.buildResult?.stdout);
-  const compilerOutput = [compilerStdout, compilerStderr].filter(Boolean).join('\n').trim();
+  const compilerOutput = cleanGccOutput(
+    [compilerStdout, compilerStderr].filter(Boolean).join('\n')
+  );
 
   // Check if execution actually happened
   if (data.execResult) {
     const didCompile = buildCode === 0 && data.execResult.didExecute !== false;
     const execStdout = joinTextLines(data.execResult.stdout);
-    const execStderr = joinTextLines(data.execResult.stderr);
+    const execStderr = cleanGccOutput(joinTextLines(data.execResult.stderr));
     return {
       available: true,
       compiled: didCompile,
@@ -192,32 +209,82 @@ function parseGodboltResponse(data: GodboltExecResponse): RemoteCompileResult {
     compiled,
     compilerOutput,
     stdout: compiled ? joinTextLines(data.stdout) : '',
-    stderr: compiled ? joinTextLines(data.stderr) : compilerOutput,
+    stderr: compiled ? cleanGccOutput(joinTextLines(data.stderr)) : compilerOutput,
     exitCode: data.code ?? buildCode,
   };
 }
 
-export function translateGccDiagnostics(compilerOutput: string): string | undefined {
-  if (!compilerOutput.trim()) return undefined;
+export function translateGccDiagnostics(rawOutput: string): string | undefined {
+  const compilerOutput = cleanGccOutput(rawOutput);
+  if (!compilerOutput) return undefined;
   const hints: string[] = [];
 
+  const didYouMeanMatch = compilerOutput.match(
+    /implicit declaration of function '([^']+)'(?:;\s*did you mean '([^']+)')?/i
+  );
+  if (didYouMeanMatch) {
+    const usedFn = didYouMeanMatch[1];
+    const suggestedFn = didYouMeanMatch[2];
+    if (usedFn === 'print' && (suggestedFn === 'printf' || !suggestedFn)) {
+      hints.push(
+        'Ehi, guarda che in C si usa printf, non print! print esiste in Python, ma in C per stampare devi scrivere printf(...).'
+      );
+    } else if (suggestedFn) {
+      hints.push(
+        `La funzione '${usedFn}' non esiste in C: forse volevi scrivere '${suggestedFn}'?`
+      );
+    } else if (/^(malloc|calloc|realloc|free|rand|srand|exit|abs)$/.test(usedFn)) {
+      hints.push(
+        `Hai usato '${usedFn}', ma manca #include <stdlib.h> in cima al programma.`
+      );
+    } else if (/^(sqrt|pow|fabs|sin|cos|exp|log)$/.test(usedFn)) {
+      hints.push(
+        `Hai usato '${usedFn}', ma manca #include <math.h> in cima al programma.`
+      );
+    } else {
+      hints.push(
+        `Stai chiamando '${usedFn}' prima che sia stata dichiarata sopra al main(), oppure ne hai scritto male il nome.`
+      );
+    }
+  }
+
   if (/expected ';' before/i.test(compilerOutput)) {
-    hints.push('Controlla la riga indicata o quella subito precedente: quasi certamente manca un punto e virgola `;`.');
+    hints.push('Controlla la riga indicata o quella subito sopra: quasi certamente manca un punto e virgola `;`.');
   }
   if (/expected declaration or statement at end of input|expected '}'/i.test(compilerOutput)) {
-    hints.push('Sembra mancare una parentesi graffa chiusa `}` da qualche parte nel blocco o nella funzione.');
+    hints.push('Manca una parentesi graffa chiusa `}` da qualche parte nel blocco o nella funzione.');
   }
-  if (/undeclared \(first use in this function\)/i.test(compilerOutput)) {
-    hints.push('Stai usando una variabile che non è stata dichiarata in questo blocco, oppure hai scritto male il nome.');
+  const undeclaredMatch = compilerOutput.match(/'([^']+)' undeclared \(first use/i);
+  if (undeclaredMatch) {
+    hints.push(
+      `La variabile '${undeclaredMatch[1]}' non è stata ancora dichiarata in questa funzione, oppure hai scritto male il nome.`
+    );
+  }
+  const unusedMatch = compilerOutput.match(
+    /(?:unused variable|unused parameter|variable '([^']+)' set but not used)[^']*(?:'([^']+)')?/i
+  );
+  if (unusedMatch) {
+    const varName = unusedMatch[1] || unusedMatch[2];
+    hints.push(
+      varName
+        ? `Hai dichiarato '${varName}' ma poi non la usi nei calcoli o nelle stampe (controlla di non averla ridichiarata per sbaglio dentro la funzione!).`
+        : 'Hai dichiarato una variabile che non viene poi usata nei calcoli o nelle stampe.'
+    );
+  }
+  if (/is used uninitialized/i.test(compilerOutput)) {
+    hints.push('Stai leggendo una variabile prima di averle dato un valore iniziale (es. somma = 0; oppure hai dimenticato & nella chiamata).');
   }
   if (/format '%[a-z]+' expects argument of type '[^']+\*', but argument/i.test(compilerOutput)) {
-    hints.push('In scanf serve l’indirizzo della variabile (hai dimenticato `&` davanti al nome o stai usando il tipo sbagliato, es. `%lf` per `double`?).');
+    hints.push('In scanf serve l’indirizzo della variabile: controlla di aver messo `&` (oppure di non averlo messo per sbaglio su un puntatore!) e il tipo giusto (`%lf` per `double`).');
+  }
+  if (/too few arguments to function|too many arguments to function/i.test(compilerOutput)) {
+    hints.push('Stai passando un numero diverso di argomenti rispetto a quelli richiesti dalla firma della funzione.');
+  }
+  if (/called object '[^']+' is not a function/i.test(compilerOutput)) {
+    hints.push('Hai usato lo stesso nome sia per una variabile sia per una funzione: cambia uno dei due nomi.');
   }
   if (/lvalue required as left operand/i.test(compilerOutput)) {
-    hints.push('Stai provando ad assegnare un valore a qualcosa che non è una cella modificabile (es. `a + b = 5` o `arr = ...`).');
-  }
-  if (/implicit declaration of function/i.test(compilerOutput)) {
-    hints.push('Stai chiamando una funzione non ancora dichiarata sopra `main()` oppure manca un `#include` (`<stdlib.h>` o `<math.h>`).');
+    hints.push('Stai provando ad assegnare un valore a qualcosa che non è modificabile (es. `a + b = 5` o `arr = ...`).');
   }
   if (/conflicting types for/i.test(compilerOutput)) {
     hints.push('Il prototipo o il tipo restituito della funzione non coincide con la sua definizione.');
@@ -228,4 +295,5 @@ export function translateGccDiagnostics(compilerOutput: string): string | undefi
 
   return hints.length > 0 ? hints.slice(0, 2).join(' ') : undefined;
 }
+
 

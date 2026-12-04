@@ -505,22 +505,30 @@ export function ExamSimulationView({
             </div>
           </section>
 
-          {currentResult && (
+          {currentResult && (() => {
+            const isFormatOnly =
+              !currentResult.passed &&
+              currentResult.errorCategory === 'Quasi ci siamo (formattazione)';
+            return (
             <section
               className={`rounded-xl border p-5 space-y-3 ${
                 currentResult.passed
                   ? 'border-emerald-500/40 bg-[#0F1E1C]'
+                  : isFormatOnly
+                  ? 'border-amber-500/40 bg-[#1B1710]'
                   : 'border-rose-500/40 bg-[#1D1218]'
               }`}
             >
               <div className="flex items-start gap-3">
                 {currentResult.passed ? (
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+                ) : isFormatOnly ? (
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
                 ) : (
                   <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
                 )}
                 <div className="space-y-1">
-                  <div className="text-xs font-semibold text-slate-300">
+                  <div className={`text-xs font-semibold ${currentResult.passed ? 'text-emerald-300' : isFormatOnly ? 'text-amber-300' : 'text-rose-300'}`}>
                     {currentResult.passed
                       ? 'Quesito superato'
                       : currentResult.errorCategory ?? 'Verifica fallita'}{' '}
@@ -571,7 +579,8 @@ export function ExamSimulationView({
                 </div>
               )}
             </section>
-          )}
+            );
+          })()}
         </div>
       </div>
     </main>

@@ -200,6 +200,35 @@ export function ModuleView({
                   </ul>
                 </div>
               </div>
+
+              {mod.theorySummary.extraSections &&
+                mod.theorySummary.extraSections.length > 0 && (
+                  <div className="space-y-3 pt-2 border-t border-[#1E293B]">
+                    <h3 className="text-xs font-semibold text-sky-400">
+                      Approfondimenti pratici per i compiti di laboratorio
+                    </h3>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      {mod.theorySummary.extraSections.map((sec, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-lg border border-[#232E42] bg-[#0D121C] p-4 space-y-2.5"
+                        >
+                          <div className="text-xs font-semibold text-slate-100">
+                            {sec.title}
+                          </div>
+                          <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
+                            {sec.content}
+                          </p>
+                          {sec.code && (
+                            <pre className="rounded-lg border border-[#232E42] bg-[#0B0F17] p-3 font-mono text-[11.5px] text-slate-200 overflow-x-auto leading-relaxed">
+                              {sec.code}
+                            </pre>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
             </div>
           )}
         </section>

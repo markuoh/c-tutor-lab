@@ -94,6 +94,11 @@ export interface ModuleTheorySummary {
     explanation: string;
   };
   watchOutFor: string[];
+  extraSections?: Array<{
+    title: string;
+    content: string;
+    code?: string;
+  }>;
 }
 
 export interface Exercise {
@@ -168,6 +173,7 @@ export type ErrorCategory =
   | 'Errore di compilazione'
   | 'Ciclo infinito o timeout'
   | 'Errore di memoria'
+  | 'Quasi ci siamo (formattazione)'
   | 'Output non corrispondente'
   | 'Sintassi incompleta'
   | 'Risposta non corretta'
